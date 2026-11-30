@@ -639,6 +639,8 @@ Each card has a <strong>Show on map</strong> button.<br><br>
 
     let userPos = null;
     let selectedCat = "all";
+    let appliedZip = null;      // ZIP currently driving userPos (null = device GPS or nothing)
+    let locLabel = "";          // human label of the active search location
     let selectedRange = 10; // miles
     let locationTimer = null;
     let outerTimer = null;
@@ -961,6 +963,14 @@ Each card has a <strong>Show on map</strong> button.<br><br>
 
     function requestLocation(fromButton = false) {
       clearTimers();
+      if (fromButton) {
+        // Explicit "Use my location" replaces any ZIP search
+        const zi = document.getElementById("zipInput");
+        if (zi) zi.value = "";
+        appliedZip = null;
+      } else if (appliedZip || (document.getElementById("zipInput") || {}).value) {
+        return; // a ZIP is already in use; don't let auto-GPS replace it
+      }
 
       if (!navigator.geolocation) {
         applyFallback("browser has no geolocation");
@@ -981,7 +991,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       function finish(success, posOrErr) {
         if (settled) return;
         settled = true;
-        if (mySeq !== locSeq) return; // superseded by a ZIP search or newer request
+        if (mySeq !== locSeq || appliedZip) return; // superseded by a ZIP search or newer request
         clearTimers();
 
         if (success && posOrErr && posOrErr.coords) {
@@ -992,9 +1002,10 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           const acc = Math.round(posOrErr.coords.accuracy || 0);
           const coordTxt = userPos.lat.toFixed(4) + ", " + userPos.lng.toFixed(4) + (acc ? " (±" + acc + " m)" : "");
           setLocUI("Location found", coordTxt);
+          locLabel = "your location";
           const here = { ...userPos };
           labelForCoords(here.lat, here.lng).then(lbl => {
-            if (lbl && userPos && userPos.lat === here.lat && userPos.lng === here.lng) setLocUI("Location found", lbl + " · " + coordTxt);
+            if (lbl && userPos && userPos.lat === here.lat && userPos.lng === here.lng) { locLabel = lbl; setLocUI("Location found", lbl + " · " + coordTxt); }
           });
         } else {
           let msg = "permission or signal issue";
@@ -1181,7 +1192,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       btn.textContent = "Scouring…";
       const hardTimeout = setTimeout(() => {
         if (mySeq === scourSeq) resetScourBtn();
-      }, 15000);
+      }, 32000);
       const finish = () => {
         clearTimeout(hardTimeout);
         if (mySeq === scourSeq) resetScourBtn();
@@ -1189,6 +1200,15 @@ Each card has a <strong>Show on map</strong> button.<br><br>
 
       try {
         selectedRange = parseFloat(document.getElementById("rangeSelect").value) || 10;
+        // ROOT-CAUSE FIX (Nov 30): a ZIP typed in the box used to be ignored unless the
+        // user pressed Go/Enter, so Scour ranked the device GPS (Brandon) instead.
+        const typedZip = (document.getElementById("zipInput").value || "").trim();
+        if (typedZip && typedZip !== appliedZip) {
+          clearTimeout(hardTimeout);
+          resetScourBtn();
+          searchByZip();
+          return;
+        }
         if (!userPos) {
           document.getElementById("results").innerHTML =
             `<div class="empty">We need your location first.<br>Tap <strong>Use my location</strong> (and Allow), or enter any US ZIP code above and press Go.</div>`;
@@ -1236,7 +1256,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         document.getElementById("results").innerHTML =
           `<div class="empty">Searching nearby restaurants…<br>This can take a few seconds.</div>`;
 
-        withTimeout(fetchOverpassRestaurants(origin.lat, origin.lng, selectedRange, selectedCat), 15000, "search-timeout")
+        withTimeout(fetchOverpassRestaurants(origin.lat, origin.lng, selectedRange, selectedCat), 30000, "search-timeout")
           .then(osmList => {
             if (mySeq !== scourSeq) return;
             osmList = (osmList || []).filter(r => matchesCategory(r, selectedCat) && passesKidsFilter(r.name));
@@ -1468,11 +1488,9 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       if (cached && !opts.fresh) return parseOsmElements(cached, lat, lng, radiusMiles);
 
       // Fresh Scour tries the network first so the list actually refreshes.
-      let win = await queryOverpassEndpoints(query, opts.fresh ? 12000 : 8000);
-      if (!win) {
-        await new Promise(r => setTimeout(r, 400));
-        win = await queryOverpassEndpoints(query, opts.fresh ? 10000 : 6000);
-      }
+      // Keep this short: public Overpass mirrors are often down, and the
+      // Nominatim fallback must still fit inside the search timeout.
+      const win = await queryOverpassEndpoints(query, 5000);
       if (!win) {
         if (cached) return parseOsmElements(cached, lat, lng, radiusMiles);
         throw new Error("No Overpass server reachable");
@@ -1487,15 +1505,24 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const delta = radiusMiles / 69;
       const dLng = delta / Math.max(0.2, Math.cos(lat * Math.PI / 180));
       const viewbox = `${lng - dLng},${lat + delta},${lng + dLng},${lat - delta}`;
-      const q = (cat && cat !== "all" ? cat + " " : "") + "restaurant";
-      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=40&viewbox=${viewbox}&bounded=1&addressdetails=1&extratags=1`;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
-      const res = await fetch(url, { headers: { "Accept": "application/json" }, signal: controller.signal });
-      clearTimeout(timer);
-      if (!res.ok) throw new Error("Nominatim HTTP " + res.status);
-      const data = await res.json();
-      if (!Array.isArray(data)) return [];
+      const qs = (cat && cat !== "all") ? [cat + " restaurant", cat] : ["restaurant", "fast food", "cafe"];
+      let data = [];
+      let anyOk = false;
+      for (const q of qs) {
+        const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=40&viewbox=${viewbox}&bounded=1&addressdetails=1&extratags=1`;
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 6000);
+          const res = await fetch(url, { headers: { "Accept": "application/json" }, signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+          const d = await res.json();
+          anyOk = true;
+          if (Array.isArray(d)) data = data.concat(d.filter(it => /^(restaurant|fast_food|cafe|food_court|bar|pub|ice_cream)$/.test(it.type || "")));
+        } catch (e) { /* try next query */ }
+        await new Promise(r => setTimeout(r, 1100)); // Nominatim policy: max 1 request/second
+      }
+      if (!anyOk) throw new Error("Nominatim unreachable");
       const results = []; const seen = new Set();
       for (const item of data) {
         const name = item.name || (item.display_name ? item.display_name.split(",")[0].trim() : null);
@@ -1797,7 +1824,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const shown = list.slice(0, LIST_CAP);
       const liveN = shown.filter(r => !isCuratedCard(r)).length;
       const curN = shown.length - liveN;
-      const topNote = `<div class="top-note">Showing ${shown.length} of ${total} places within ${selectedRange} mi · ${curN} with local details, ${liveN} from the live map</div>`;
+      const topNote = `<div class="top-note">Showing ${shown.length} of ${total} places within ${selectedRange} mi${locLabel ? " of " + escHtml(locLabel) : ""} · ${curN} with local details, ${liveN} from the live map</div>`;
       container.innerHTML = topNote + shown.map((r, i) => isCuratedCard(r) ? curatedCardHTML(r, i) : osmCardHTML(r, i)).join("");
       refreshMap(shown);
     }
@@ -1980,20 +2007,32 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         return;
       }
       setLocUI("Looking up ZIP…", zip + " · please wait");
+      // Supersede any GPS answer still in flight, and never keep ranking the old
+      // (e.g. Brandon) location while the ZIP is unresolved.
+      clearTimers();
+      const mySeq = ++locSeq;
+      userPos = null; appliedZip = null; locLabel = "";
+      const resultsEl = document.getElementById("results");
+      resultsEl.innerHTML = `<div class="empty">Looking up ZIP ${zip}…</div>`;
+      document.getElementById("mapWrap").classList.remove("visible");
       try {
         const g = await geocodeZip(zip);
+        if (mySeq !== locSeq) return;
         if (g && !isNaN(g.lat)) {
-          clearTimers();
-          locSeq++;
           userPos = { lat: g.lat, lng: g.lng };
+          appliedZip = zip;
+          locLabel = g.label || ("ZIP " + zip);
           setLocUI("ZIP " + zip, g.label);
           showView("foodie");
           scourAndRank();
         } else {
-          setLocUI("ZIP not found", "Try another ZIP or use device location");
+          setLocUI("ZIP not found", "Try another ZIP or use device location", true);
+          resultsEl.innerHTML = `<div class="empty">We couldn’t find ZIP ${zip}. Check the number and try again.</div>`;
         }
       } catch (e) {
-        setLocUI("Lookup failed", "Network issue – try again or use location button");
+        if (mySeq !== locSeq) return;
+        setLocUI("Lookup failed", "Network issue – try again or use location button", true);
+        resultsEl.innerHTML = `<div class="empty">Couldn’t look up ZIP ${zip} right now (network issue). Please try again.</div>`;
       }
     }
     document.getElementById("zipInput").addEventListener("keydown", e => { if (e.key === "Enter") searchByZip(); });
