@@ -1,4 +1,4 @@
-const CACHE_VERSION = "foodie-v20261130a";
+const CACHE_VERSION = "foodie-v20261130b";
 const CACHE_NAME = CACHE_VERSION;
 const PRECACHE = [
   "./",
@@ -6,6 +6,7 @@ const PRECACHE = [
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./config.js",
   "./closed-places.js",
   "./whats-new.js",
   "./images/catering-chef.jpg"

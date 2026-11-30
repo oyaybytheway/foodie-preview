@@ -646,6 +646,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
 
   <div class="footer-note">Foodie · Nationwide (USA) · Nearby places within selected radius · Map on demand · Currently operating only · Updated Aug 10, 2026</div>
 
+  <script src="./config.js"></script>
   <script src="./closed-places.js"></script>
   <script src="./whats-new.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
@@ -1354,6 +1355,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     function matchesCategory(r, cat) {
       if (!cat || cat === "all") return true;
       if (r.source === "static") return (r.cat || []).includes(cat);
+      if (r.source === "google") return true; // Google query was already made for this category
       const rule = CAT_RULES[cat];
       if (!rule) return true;
       const t = r.tags || {};
@@ -1396,7 +1398,101 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       return `[out:json][timeout:25];(${body});out center tags qt 800;`;
     }
 
+    // ——— Optional Google Places (New): used only when config.js has a key ———
+    // Field mask is the smallest set that includes ratings (Text/Nearby Search Enterprise SKU,
+    // 1,000 free calls/month each). No Atmosphere fields (they bill a pricier SKU), no peak times.
+    const GP_FIELDS = "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.priceLevel,places.businessStatus,places.primaryTypeDisplayName,places.nationalPhoneNumber,places.websiteUri";
+    const GP_CACHE_PREFIX = "foodie:gp:";
+    const GP_CACHE_TTL = 24 * 60 * 60 * 1000;
+    const GP_OFF_KEY = "foodie:gp:off-until";
+    function googleKey() {
+      const k = (typeof GOOGLE_PLACES_KEY !== "undefined" ? String(GOOGLE_PLACES_KEY || "") : "").trim();
+      if (!k) return "";
+      try { if (Date.now() < Number(localStorage.getItem(GP_OFF_KEY) || 0)) return ""; } catch (e) {}
+      return k;
+    }
+    function gpPauseUntilTomorrow() {
+      const t = new Date(); t.setHours(24, 0, 0, 0);
+      try { localStorage.setItem(GP_OFF_KEY, String(t.getTime())); } catch (e) {}
+    }
+    const GP_PRICE = { PRICE_LEVEL_INEXPENSIVE: "$", PRICE_LEVEL_MODERATE: "$$", PRICE_LEVEL_EXPENSIVE: "$$$", PRICE_LEVEL_VERY_EXPENSIVE: "$$$$" };
+    async function tryGooglePlaces(lat, lng, radiusMiles, cat) {
+      const key = googleKey();
+      if (!key) return null;
+      // Cache per ~1 mile area + radius + category for 24 h to save calls
+      const ck = GP_CACHE_PREFIX + (Math.round(lat * 60) / 60).toFixed(3) + "," + (Math.round(lng * 60) / 60).toFixed(3) + ":" + radiusMiles + ":" + cat;
+      try {
+        const c = JSON.parse(localStorage.getItem(ck) || "null");
+        if (c && Date.now() - c.t < GP_CACHE_TTL && Array.isArray(c.p)) return gpParse(c.p, lat, lng, radiusMiles);
+      } catch (e) {}
+      const meters = Math.min(50000, Math.round(radiusMiles * 1609.34));
+      let url, body;
+      if (!cat || cat === "all" || cat === "talk") {
+        url = "https://places.googleapis.com/v1/places:searchNearby";
+        body = { includedTypes: ["restaurant"], maxResultCount: 20, locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: meters } } };
+      } else {
+        const q = { "Sports Bar": "sports bar", "Takeout": "takeout restaurant", "Fast Food": "fast food restaurant", "Breakfast": "breakfast restaurant" }[cat] || (cat + " restaurant");
+        const dLat = radiusMiles / 69, dLng = radiusMiles / (69 * Math.max(0.2, Math.cos(lat * Math.PI / 180)));
+        url = "https://places.googleapis.com/v1/places:searchText";
+        body = { textQuery: q, pageSize: 20, locationRestriction: { rectangle: { low: { latitude: lat - dLat, longitude: lng - dLng }, high: { latitude: lat + dLat, longitude: lng + dLng } } } };
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": GP_FIELDS },
+          body: JSON.stringify(body),
+          signal: controller.signal
+        });
+        const data = await res.json().catch(() => ({}));
+        const status = (data.error && data.error.status) || "";
+        if (res.status === 429 || /RESOURCE_EXHAUSTED|OVER_QUERY_LIMIT/.test(status)) { gpPauseUntilTomorrow(); return null; }
+        if (!res.ok) { console.warn("Google Places error", res.status, status); return null; }
+        const places = data.places || [];
+        try { localStorage.setItem(ck, JSON.stringify({ t: Date.now(), p: places })); } catch (e) {}
+        return gpParse(places, lat, lng, radiusMiles);
+      } catch (e) {
+        console.warn("Google Places unavailable:", e.message || e);
+        return null;
+      } finally { clearTimeout(timer); }
+    }
+    function gpParse(places, lat, lng, radiusMiles) {
+      const out = [];
+      for (const p of places) {
+        if (!p.location || (p.businessStatus && p.businessStatus !== "OPERATIONAL")) continue;
+        const name = (p.displayName && p.displayName.text) || "";
+        const rLat = p.location.latitude, rLng = p.location.longitude;
+        if (!name || isKnownClosed(name, rLat, rLng)) continue;
+        const dist = milesBetween(lat, lng, rLat, rLng);
+        if (dist > radiusMiles + 0.4) continue;
+        const type = (p.primaryTypeDisplayName && p.primaryTypeDisplayName.text) || "Restaurant";
+        out.push({
+          name, cat: [type], lat: rLat, lng: rLng, dist,
+          address: p.formattedAddress || "See map",
+          phone: p.nationalPhoneNumber || "", website: p.websiteUri || "", hours: "",
+          cuisine: "", tags: {}, chain: false,
+          rating: p.rating, ratingCount: p.userRatingCount || 0, price: GP_PRICE[p.priceLevel] || "",
+          source: "google", osmType: "google", locConfidence: "high"
+        });
+      }
+      return out;
+    }
+    function mergeGoogleAndFree(gList, freeList) {
+      const out = gList.slice();
+      (freeList || []).forEach(f => { if (!out.some(g => samePlace(g, f, 0.15))) out.push(f); });
+      return out;
+    }
     async function fetchOverpassRestaurants(lat, lng, radiusMiles, cat = "all", opts = {}) {
+      if (!googleKey()) return fetchFreeRestaurants(lat, lng, radiusMiles, cat, opts);
+      const freeP = fetchFreeRestaurants(lat, lng, radiusMiles, cat, opts);
+      freeP.catch(() => {});
+      const gList = await tryGooglePlaces(lat, lng, radiusMiles, cat);
+      if (!gList || !gList.length) return freeP; // key empty/error/quota → silent free fallback
+      const freeList = await withTimeout(freeP, 20000, "free-merge").catch(() => []);
+      return mergeGoogleAndFree(gList, freeList);
+    }
+    async function fetchFreeRestaurants(lat, lng, radiusMiles, cat = "all", opts = {}) {
       // 1. Overpass (OpenStreetMap) – primary, covers every US ZIP
       try {
         const results = await tryOverpass(lat, lng, radiusMiles, cat, opts);
@@ -1728,6 +1824,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     // places with verifiable info (hours, phone, website) rank higher than bare map pins.
     function liveScore(r, radius) {
       let s = 100 - (r.dist / Math.max(radius, 1)) * 60;
+      if (r.source === "google" && r.rating) s += (bayesianRating(r.rating, r.ratingCount) - 3.5) * 25 + 10;
       if (!r.chain) s += 8;
       if (r.hours) s += 6;
       if (r.phone) s += 4;
@@ -1771,7 +1868,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     function osmCardHTML(r, i) {
         const t = r.tags || {};
         const esc = escHtml;
-        const own = r.source === "static" ? "" : (r.chain ? `<span class="badge corp">Chain${t.brand ? " · " + esc(t.brand) : ""}</span>` : `<span class="badge family">Local / Independent</span>`);
+        const own = (r.source === "static" || r.source === "google") ? "" : (r.chain ? `<span class="badge corp">Chain${t.brand ? " · " + esc(t.brand) : ""}</span>` : `<span class="badge family">Local / Independent</span>`);
         const take = /yes|only/.test(t.takeaway || "") || t.amenity === "fast_food" ? `<span class="badge">🥡 Takeout</span>` : "";
         const deliv = t.delivery === "yes" ? `<span class="badge delivery">📦 Delivery</span>` : "";
         const bar = t.amenity === "bar" || t.amenity === "pub" || t.bar === "yes" ? `<span class="badge alcohol">🍸 Bar</span>` : "";
@@ -1780,7 +1877,11 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         const addr = enrichUsAddress(r.address || "");
         const dir = directionsUrl(r.name, addr, r.lat, r.lng);
         const web = r.website && /^https?:/i.test(r.website) ? r.website : (r.website ? "https://" + r.website : "");
-        const note = r.source === "geocoded"
+        const ratingLine = r.source === "google" && r.rating
+          ? `<div class="rating-line"><span class="stars">${Number(r.rating).toFixed(1)} ★</span> &nbsp;·&nbsp; ${Number(r.ratingCount || 0).toLocaleString()} Google reviews${r.price ? " &nbsp;·&nbsp; " + esc(r.price) : ""}</div>` : "";
+        const note = r.source === "google"
+          ? "Live data from Google Places · rating and review count from Google"
+          : r.source === "geocoded"
           ? "Address confirmed with the U.S. Census geocoder · directions use the name and street address"
           : "Live data from OpenStreetMap · star ratings &amp; sincerity scores not available for live places";
         return `
@@ -1792,6 +1893,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
               <div class="meta">${esc((r.cat || []).join(" · "))}</div>
             </div>
           </div>
+          ${ratingLine}
           <div class="badges">
             <span class="badge">${(r.dist != null ? r.dist : 0).toFixed(1)} mi</span>
             ${own}${take}${deliv}${bar}${tv}${out}${locBadge(r)}
