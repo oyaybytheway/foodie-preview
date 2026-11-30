@@ -162,6 +162,12 @@
       cursor: pointer;
     }
     .scour-btn:active { transform: scale(0.98); }
+    .scour-row { display: flex; gap: 10px; align-items: stretch; }
+    .scour-row .scour-btn { flex: 1; }
+    .kids-btn { flex: 0 0 auto; min-width: 64px; border: 2px solid var(--orange); background: #fff; color: var(--orange); border-radius: 14px; font-size: 1.5rem; line-height: 1; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 10px; box-shadow: 0 4px 14px rgba(232, 93, 4, 0.18); }
+    .kids-btn span { font-size: 0.7rem; font-weight: 800; }
+    .kids-btn.active { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .kids-btn:active { transform: scale(0.96); }
     .scour-btn:disabled {
       opacity: 0.6;
       cursor: not-allowed;
@@ -580,7 +586,10 @@
   </div>
 
   <div class="scour-wrap">
-    <button class="scour-btn" id="scourBtn" onclick="scourAndRank()">Scour Reviews & Rank</button>
+    <div class="scour-row">
+      <button class="scour-btn" id="scourBtn" onclick="scourAndRank()">Scour Reviews & Rank</button>
+      <button class="kids-btn" id="kidsBtn" type="button" onclick="toggleKidsSpecials()" aria-pressed="false" title="Show nearby places with kids specials">👶<span>Kids</span></button>
+    </div>
   </div>
 
   <div class="map-wrap" id="mapWrap">
@@ -656,6 +665,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
 
     let userPos = null;
     let selectedCat = "all";
+    let kidsMode = "off";      // "any" while the 👶 Kids specials button is on
     let appliedZip = null;      // ZIP currently driving userPos (null = device GPS or nothing)
     let locLabel = "";          // human label of the active search location
     let selectedRange = 10; // miles
@@ -825,7 +835,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       return `<div class="info-row kids-row">👶 <strong>Kids:</strong> ${d.text}${today} <a href="${d.src}" target="_blank" rel="noopener">source</a> <span class="muted">· participation varies, confirm first</span></div>`;
     }
     function passesKidsFilter(name) {
-      const f = (document.getElementById("kidsFilter") || {}).value || "off";
+      const f = kidsMode;
       if (f === "off") return true;
       const d = kidsDealFor(name);
       if (f === "any") return !!d && d.days !== "varies";
@@ -861,6 +871,18 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const v = Math.max(0, Number(count) || 0);
       const r = Number(rating) || 0;
       return (v / (v + TALK_PRIOR_N)) * r + (TALK_PRIOR_N / (v + TALK_PRIOR_N)) * TALK_PRIOR_MEAN;
+    }
+    function toggleKidsSpecials() {
+      kidsMode = kidsMode === "off" ? "any" : "off";
+      const b = document.getElementById("kidsBtn");
+      b.classList.toggle("active", kidsMode !== "off");
+      b.setAttribute("aria-pressed", kidsMode !== "off" ? "true" : "false");
+      if (selectedCat === "talk") {
+        selectedCat = "all";
+        document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c.dataset.cat === "all"));
+      }
+      showView("foodie");
+      scourAndRank();
     }
     function showTalkOfTheTown() {
       showView("foodie");
@@ -1165,6 +1187,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         if (out.some(r => nearbyDup(r, o))) return;
         out.push({ ...o, score: liveScore(o, selectedRange) });
       });
+      out.forEach(r => { if (isCuratedCard(r)) r.score = liveScore(r, selectedRange); });
       out.sort((a, b) => (b.score || 0) - (a.score || 0));
       return out;
     }
@@ -1173,11 +1196,12 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         const cat = (selectedCat === "talk") ? "all" : selectedCat;
         const osmList = await withTimeout(
           fetchOverpassRestaurants(origin.lat, origin.lng, selectedRange, cat, { fresh: true }),
-          28000,
+          42000,
           "live-merge-timeout"
         );
         if (mySeq !== scourSeq) return;
-        const filtered = (osmList || []).filter(r => matchesCategory(r, selectedCat) && passesKidsFilter(r.name));
+        const filtered = (osmList || []).filter(r => matchesCategory(r, selectedCat) && passesKidsFilter(r.name))
+          .map(r => (kidsMode !== "off" && !r.rating) ? { ...r, ...(cachedGoogleRating(r) || {}) } : r);
         const merged = mergeCuratedAndLive(seedList, filtered);
         merged.forEach(r => {
           if (r.locSource === "osm" && r.lat != null && r.lng != null) writePinCache(r.name, r);
@@ -1209,7 +1233,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       btn.textContent = "Scouring…";
       const hardTimeout = setTimeout(() => {
         if (mySeq === scourSeq) resetScourBtn();
-      }, 32000);
+      }, 44000);
       const finish = () => {
         clearTimeout(hardTimeout);
         if (mySeq === scourSeq) resetScourBtn();
@@ -1248,7 +1272,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         }).filter(r => r.dist <= selectedRange);
 
         list = list.map(r => {
-          const score = (r.sincerity * 0.55) + (r.rating * 8) - (r.dist * 1.8);
+          const score = liveScore(r, selectedRange);
           return { ...r, score };
         });
         list.sort((a, b) => b.score - a.score);
@@ -1273,12 +1297,13 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         document.getElementById("results").innerHTML =
           `<div class="empty">Searching nearby restaurants…<br>This can take a few seconds.</div>`;
 
-        withTimeout(fetchOverpassRestaurants(origin.lat, origin.lng, selectedRange, selectedCat), 30000, "search-timeout")
+        withTimeout(fetchOverpassRestaurants(origin.lat, origin.lng, selectedRange, selectedCat), 42000, "search-timeout")
           .then(osmList => {
             if (mySeq !== scourSeq) return;
-            osmList = (osmList || []).filter(r => matchesCategory(r, selectedCat) && passesKidsFilter(r.name));
+            osmList = (osmList || []).filter(r => matchesCategory(r, selectedCat) && passesKidsFilter(r.name))
+              .map(r => (kidsMode !== "off" && !r.rating) ? { ...r, ...(cachedGoogleRating(r) || {}) } : r);
             if (!osmList.length) {
-              const kf = ((document.getElementById("kidsFilter") || {}).value || "off");
+              const kf = kidsMode;
               const catTxt = (selectedCat === "all" ? "restaurants" : selectedCat + " places") + (kf === "today" ? " with a kids-eat-free deal today" : kf === "any" ? " with a known kids deal" : "");
               document.getElementById("results").innerHTML =
                 `<div class="empty">No ${catTxt} found within ${selectedRange} miles of this location.<br>Try a larger radius, another category, or a different ZIP.</div>`;
@@ -1378,7 +1403,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const around = bb;
       const rule = (cat && cat !== "all") ? CAT_RULES[cat] : null;
       let body;
-      const kf = (document.getElementById("kidsFilter") || {}).value || "off";
+      const kf = kidsMode;
       if (kf !== "off") {
         // Only chains with a known kids deal: ask the server for those names directly
         const names = "outback|miller.?s ale house|duke.?s brewhouse|denny|ihop|bob evans|texas roadhouse|smashburger|mod pizza|dickey|pizza ranch|tgi friday|main event|famous dave|shari.?s|cody.?s original|fogo de ch|tucanos|tony roma|golden corral|cicis|chili.?s|moe.?s southwest|zaxby";
@@ -1401,7 +1426,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     // ——— Optional Google Places (New): used only when config.js has a key ———
     // Field mask is the smallest set that includes ratings (Text/Nearby Search Enterprise SKU,
     // 1,000 free calls/month each). No Atmosphere fields (they bill a pricier SKU), no peak times.
-    const GP_FIELDS = "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.priceLevel,places.businessStatus,places.primaryTypeDisplayName,places.nationalPhoneNumber,places.websiteUri";
+    const GP_FIELDS = "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.priceLevel,places.priceRange,places.businessStatus,places.primaryTypeDisplayName,places.nationalPhoneNumber,places.websiteUri";
     const GP_CACHE_PREFIX = "foodie:gp:";
     const GP_CACHE_TTL = 24 * 60 * 60 * 1000;
     const GP_OFF_KEY = "foodie:gp:off-until";
@@ -1418,7 +1443,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     const GP_PRICE = { PRICE_LEVEL_INEXPENSIVE: "$", PRICE_LEVEL_MODERATE: "$$", PRICE_LEVEL_EXPENSIVE: "$$$", PRICE_LEVEL_VERY_EXPENSIVE: "$$$$" };
     async function tryGooglePlaces(lat, lng, radiusMiles, cat) {
       const key = googleKey();
-      if (!key) return null;
+      if (!key || kidsMode !== "off") return null; // kids list uses free sources + cached Google ratings
       // Cache per ~1 mile area + radius + category for 24 h to save calls
       const ck = GP_CACHE_PREFIX + (Math.round(lat * 60) / 60).toFixed(3) + "," + (Math.round(lng * 60) / 60).toFixed(3) + ":" + radiusMiles + ":" + cat;
       try {
@@ -1473,10 +1498,32 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           phone: p.nationalPhoneNumber || "", website: p.websiteUri || "", hours: "",
           cuisine: "", tags: {}, chain: false,
           rating: p.rating, ratingCount: p.userRatingCount || 0, price: GP_PRICE[p.priceLevel] || "",
+          priceRange: gpRange(p.priceRange),
           source: "google", osmType: "google", locConfidence: "high"
         });
       }
       return out;
+    }
+    function gpRange(pr) {
+      if (!pr || !pr.startPrice) return "";
+      const a = Number(pr.startPrice.units || 0), b = pr.endPrice ? Number(pr.endPrice.units || 0) : 0;
+      return b ? `$${a}–${b}` : `$${a}+`;
+    }
+    // Ratings Google already returned on this phone (24 h cache), reused without new calls
+    function cachedGoogleRating(r) {
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || k.indexOf(GP_CACHE_PREFIX) !== 0 || k === GP_OFF_KEY) continue;
+          const c = JSON.parse(localStorage.getItem(k) || "null");
+          for (const p of (c && c.p) || []) {
+            const n = (p.displayName && p.displayName.text) || "";
+            if (p.location && p.rating && namesMatch(n, r.name) && milesBetween(p.location.latitude, p.location.longitude, r.lat, r.lng) < 0.3)
+              return { rating: p.rating, ratingCount: p.userRatingCount || 0 };
+          }
+        }
+      } catch (e) {}
+      return null;
     }
     function mergeGoogleAndFree(gList, freeList) {
       const out = gList.slice();
@@ -1515,7 +1562,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     const OVP_CACHE_PREFIX = "foodie:ovp:";
 
     function ovpCacheKey(lat, lng, radiusMiles, cat) {
-      const kf = ((document.getElementById("kidsFilter") || {}).value || "off");
+      const kf = kidsMode;
       return OVP_CACHE_PREFIX + lat.toFixed(3) + "," + lng.toFixed(3) + ":" + radiusMiles + ":" + cat + ":" + kf;
     }
     function readOvpCache(key) {
@@ -1617,7 +1664,9 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const delta = radiusMiles / 69;
       const dLng = delta / Math.max(0.2, Math.cos(lat * Math.PI / 180));
       const viewbox = `${lng - dLng},${lat + delta},${lng + dLng},${lat - delta}`;
-      const qs = (cat && cat !== "all") ? [cat + " restaurant", cat] : ["restaurant", "fast food", "cafe"];
+      const qs = kidsMode !== "off"
+        ? ["Denny's", "IHOP", "Texas Roadhouse", "Outback Steakhouse", "Golden Corral", "Bob Evans", "TGI Fridays", "Smashburger", "MOD Pizza", "Dickey's Barbecue", "Miller's Ale House", "Cicis"]
+        : (cat && cat !== "all") ? [cat + " restaurant", cat] : ["restaurant", "fast food", "cafe"];
       let data = [];
       let anyOk = false;
       for (const q of qs) {
@@ -1637,12 +1686,14 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       if (!anyOk) throw new Error("Nominatim unreachable");
       const results = []; const seen = new Set();
       for (const item of data) {
-        const name = item.name || (item.display_name ? item.display_name.split(",")[0].trim() : null);
-        if (!name || seen.has(name.toLowerCase())) continue;
-        seen.add(name.toLowerCase());
+        const name = item.name || null; // nameless hits are streets/house numbers, not restaurants
+        if (!name) continue;
         const rLat = parseFloat(item.lat), rLng = parseFloat(item.lon);
         if (isNaN(rLat) || isNaN(rLng)) continue;
         if (isKnownClosed(name, rLat, rLng)) continue;
+        const sk = name.toLowerCase() + "|" + rLat.toFixed(3) + "," + rLng.toFixed(3);
+        if (seen.has(sk)) continue;
+        seen.add(sk);
         const dist = milesBetween(lat, lng, rLat, rLng);
         if (dist > radiusMiles + 0.5) continue;
         const a = item.address || {};
@@ -1824,7 +1875,8 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     // places with verifiable info (hours, phone, website) rank higher than bare map pins.
     function liveScore(r, radius) {
       let s = 100 - (r.dist / Math.max(radius, 1)) * 60;
-      if (r.source === "google" && r.rating) s += (bayesianRating(r.rating, r.ratingCount) - 3.5) * 25 + 10;
+      if (isCuratedCard(r)) return s + (r.rating - 3.5) * 25 + 10 + ((r.sincerity || 80) - 80) * 0.3 + 12;
+      if (r.rating) return s + (bayesianRating(r.rating, r.ratingCount) - 3.5) * 25 + 10;
       if (!r.chain) s += 8;
       if (r.hours) s += 6;
       if (r.phone) s += 4;
@@ -1865,6 +1917,28 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const s = bits.join(" · ");
       return s ? s[0].toUpperCase() + s.slice(1) + "." : "";
     }
+    // Real data from our curated list reused on live cards: same place nearby, or the same
+    // chain anywhere (chain-wide dish and typical spend). Never invented.
+    function curatedInfoFor(r) {
+      let best = null, bestD = 1e9;
+      for (const c of restaurants) {
+        if (!namesMatch(c.name, r.name)) continue;
+        const d = (r.lat != null && c.lat != null) ? milesBetween(r.lat, r.lng, c.lat, c.lng) : 1e9;
+        if (d < 0.5 && d < bestD) { best = { c, local: true }; bestD = d; }
+        else if (!best && c.ownership === "Corporate") best = { c, local: false };
+      }
+      return best;
+    }
+    // Clearly-labeled estimate (no live busyness data source is connected)
+    function busyEstimate(r) {
+      const t = r.tags || {};
+      const txt = [(r.cat || []).join(" "), r.cuisine || "", t.amenity || "", r.format || "", r.name || ""].join(" ").toLowerCase();
+      let when = "dinner, about 6–8 PM (Fri–Sat busiest)";
+      if (/cafe|café|coffee|bakery|bagel|donut|breakfast|biscuit|pancake|brunch/.test(txt)) when = "mornings, about 7–10 AM (weekends 9–11 AM)";
+      else if (/fast|counter|takeout|burger|chicken|sandwich|pizza|taco|wings/.test(txt)) when = "lunch 11:30 AM–1:30 PM and dinner 5–7 PM";
+      else if (/bar|pub|sports|tavern|ale house|brewhouse/.test(txt)) when = "evenings, about 7–10 PM (game days too)";
+      return `<div class="info-row muted">📈 Usually busiest: ${when} · <em>estimate from typical restaurant patterns, not live data</em></div>`;
+    }
     function osmCardHTML(r, i) {
         const t = r.tags || {};
         const esc = escHtml;
@@ -1877,7 +1951,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         const addr = enrichUsAddress(r.address || "");
         const dir = directionsUrl(r.name, addr, r.lat, r.lng);
         const web = r.website && /^https?:/i.test(r.website) ? r.website : (r.website ? "https://" + r.website : "");
-        const ratingLine = r.source === "google" && r.rating
+        const ratingLine = r.rating && r.ratingCount
           ? `<div class="rating-line"><span class="stars">${Number(r.rating).toFixed(1)} ★</span> &nbsp;·&nbsp; ${Number(r.ratingCount || 0).toLocaleString()} Google reviews${r.price ? " &nbsp;·&nbsp; " + esc(r.price) : ""}</div>` : "";
         const note = r.source === "google"
           ? "Live data from Google Places · rating and review count from Google"
@@ -1903,6 +1977,16 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           <div class="info-row">📍 <a class="dir-link" href="${esc(dir)}" target="_blank" rel="noopener">${esc(addr || "See map")}</a></div>
           ${web ? `<div class="info-row">🌐 <a href="${esc(web)}" target="_blank" rel="noopener">Website</a></div>` : ""}
           ${liveDescription(r) ? `<div class="info-row">📝 ${esc(liveDescription(r))}</div>` : ""}
+          ${(() => {
+            const m = curatedInfoFor(r);
+            const rows = [];
+            if (m && m.c.topDish) rows.push(`<div class="info-row">🔥 Customer favorite: <strong>${esc(m.c.topDish)}</strong>${m.local ? "" : ` <span class="muted">· chain-wide favorite</span>`}</div>`);
+            if (r.priceRange) rows.push(`<div class="info-row">💵 Avg spend: ${esc(r.priceRange)} per person <span class="muted">· Google</span></div>`);
+            else if (m && m.c.cost) rows.push(`<div class="info-row">💵 Avg spend: about $${esc(m.c.cost)} per person${m.local ? "" : ` <span class="muted">· typical at this chain</span>`}</div>`);
+            else if (r.price) rows.push(`<div class="info-row">💵 Price: ${esc(r.price)} <span class="muted">· Google price level</span></div>`);
+            return rows.join("");
+          })()}
+          ${busyEstimate(r)}
           ${kidsLine(r.name)}
           <div class="notes">${note}</div>
           <button class="map-btn" onclick="showOnMap(${r.lat}, ${r.lng}, '${jsStr(r.name)}', '${jsStr(addr)}')">📍 Show on map</button>
@@ -1955,6 +2039,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
             <div class="info-row">${(r.cat || []).includes("Takeout") || /counter|fast/i.test(r.format || "") ? "🥡" : "🍽"} ${escHtml(r.format || "Restaurant")}${(r.cat || []).includes("Takeout") && !/counter|fast/i.test(r.format || "") ? " · 🥡 takeout too" : ""}</div>
             ${(r.delivery || []).length ? `<div class="info-row">🛵 Delivery: ${escHtml(r.delivery.join(" · "))}</div>` : ""}
             <div class="info-row">⏱ Avg wait: ${escHtml(r.wait || "Varies")}</div>
+            ${busyEstimate(r)}
             ${r.topDish ? `<div class="info-row">🔥 Customer favorite: <strong>${escHtml(r.topDish)}</strong></div>` : ""}
             <div class="info-row">🎉 Specials: ${escHtml(r.specials || "None listed")}</div>
             <div class="info-row">📞 ${r.phone && r.phone !== "See listing" ? `<a href="tel:${String(r.phone).replace(/[^0-9+]/g,"")}">${escHtml(r.phone)}</a>` : escHtml(r.phone || "See listing")}</div>
@@ -2311,7 +2396,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       };
       const keys = dayKeywords[dayIdx] || [];
       if (!userPos || milesBetween(userPos.lat, userPos.lng, FALLBACK.lat, FALLBACK.lng) > 25) {
-        document.getElementById("specialsResults").innerHTML = '<div class="empty">Today’s Specials are only available for the Brandon / Valrico, FL area right now.<br>Tip: on the main page, use the 👶 filter to see kids-eat-free deals near you today.</div>';
+        document.getElementById("specialsResults").innerHTML = '<div class="empty">Today’s Specials are only available for the Brandon / Valrico, FL area right now.<br>Tip: on the main page, tap the green-outlined 👶 Kids button next to Scour to see nearby places with kids specials.</div>';
         return;
       }
 
