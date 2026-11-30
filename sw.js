@@ -5,7 +5,10 @@ const PRECACHE = [
   "./index.html",
   "./manifest.json",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./closed-places.js",
+  "./whats-new.js",
+  "./images/catering-chef.jpg"
 ];
 const STATIC_HOSTS = ["unpkg.com"];
 
