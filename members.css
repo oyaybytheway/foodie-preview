@@ -19,6 +19,24 @@ body.is-member .menu-item.locked .lock { display: none; }
 .plan-btn.best { background: var(--green); }
 .plan-btn.ghost { background: #eee; color: #333; }
 .plan-btn:active { transform: scale(.98); }
+.join-plans { display: grid; gap: 10px; margin: 10px 0 4px; text-align: left; }
+.join-plan { display: block; width: 100%; padding: 12px 14px; border: 2px solid var(--border); border-radius: 14px; background: #fff; cursor: pointer; text-align: left; }
+.join-plan:active { transform: scale(.98); }
+.join-plan .jp-name { display: block; font-weight: 800; font-size: .95rem; color: #111; }
+.join-plan .jp-price { display: block; font-weight: 900; color: var(--orange); font-size: 1.15rem; margin: 2px 0; }
+.join-plan .jp-explain { display: block; font-size: .8rem; color: #444; line-height: 1.35; font-weight: 600; }
+.join-plan.yearly { border-color: var(--green); }
+.join-plan.yearly .jp-price { color: var(--green); }
+.join-plan.pass { border-color: #1d4ed8; }
+.join-plan.pass .jp-price { color: #1d4ed8; }
+.plan-grid.year-options { margin-top: 0; }
+@media (min-width: 520px) {
+  .plan-grid.year-options { grid-template-columns: 1fr 1fr; }
+}
+.legal-links { margin: 12px 16px 16px; font-size: .8rem; color: #666; text-align: center; }
+.legal-links a { color: #2563eb; }
+.join-legal { font-size: .75rem; color: #666; margin: 8px 0 0; }
+.join-legal a { color: #2563eb; }
 .ios-steps { text-align: left; font-size: .95rem; line-height: 1.5; padding-left: 20px; margin: 10px 0 14px; }
 .plans-hero { text-align: center; padding: 16px 16px 4px; }
 .plans-hero h2 { margin: 0 0 6px; font-size: 1.4rem; }
