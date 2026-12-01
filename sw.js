@@ -1,4 +1,4 @@
-const CACHE_VERSION = "foodie-v20261201t";
+const CACHE_VERSION = "foodie-v20261201u";
 const CACHE_NAME = CACHE_VERSION;
 const PRECACHE = [
   "./",
@@ -45,6 +45,10 @@ function shouldCache(request, response) {
   const url = new URL(request.url);
   // Never cache sign-in or checkout return URLs (tokens / session ids in the query).
   if (url.search) return false;
+  // Never precache or runtime-cache Add to Home Screen how-to videos (large; lazy-loaded).
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(url.pathname)) return false;
+  const ct = (response.headers.get("content-type") || "").toLowerCase();
+  if (ct.startsWith("video/")) return false;
   if (url.origin === self.location.origin) return true;
   return STATIC_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith("." + h));
 }
