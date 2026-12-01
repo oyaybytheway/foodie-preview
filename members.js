@@ -123,7 +123,8 @@ function renderPlans() {
   box.innerHTML = `<div class="plans-hero"><h2>Foodie Members</h2><p>Join for only $4 a month! Cheaper than a cup of Starbucks!</p></div>` +
     `<div class="perk-list">${perks.map(p => `<div class="perk"><span>${p[0]}</span><div><strong>${p[1]}</strong><div class="muted">${p[2]}</div></div></div>`).join("")}</div>` +
     planCardsHTML() + free +
-    `<p class="fineprint">Kids-eat-free nights and daily specials can add up, so many members could earn their membership back quickly. Savings vary by place and day. Secure checkout by Stripe; Foodie never sees your card.</p>`;
+    `<p class="fineprint">Kids-eat-free nights and daily specials can add up, so many members could earn their membership back quickly. Savings vary by place and day. Secure checkout by Stripe; Foodie never sees your card.</p>` +
+    `<p class="legal-links">By joining you agree to our <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund Policy</a> (drafts pending owner approval).</p>`;
 }
 
 function fmtDate(iso) { try { return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); } catch (e) { return ""; } }
