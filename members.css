@@ -70,6 +70,9 @@ body.is-member .menu-item.locked .lock { display: none; }
 .install-bar button.x { background: none; font-size: 1.3rem; padding: 4px 8px; color: #bbb; }
 .toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%) translateY(20px); background: #1a1a1a; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: .88rem; opacity: 0; pointer-events: none; transition: .25s; z-index: 1100; max-width: 90vw; text-align: center; }
 .toast.show { opacity: 1; transform: translateX(-50%); }
+/* Backstop: the toast is never drawn over the open menu (its Close button was covered on phones). */
+body:has(.menu-overlay.open) .toast { display: none; }
+.join-plan[hidden] { display: none; }
 .gas-avg { display: flex; gap: 12px; align-items: center; margin: 8px 16px; background: #eff6ff; border-radius: 14px; padding: 10px 12px; }
 .gas-avg-val { font-size: 1.8rem; font-weight: 900; color: #1d4ed8; }
 .gas-avg-val span { font-size: .8rem; color: #555; }

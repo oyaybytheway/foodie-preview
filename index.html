@@ -2359,7 +2359,9 @@ Each card has a <strong>Show on map</strong> button.<br><br>
 
     // ——— Menu & Views ———
     function toggleMenu() {
-      document.getElementById("menuOverlay").classList.toggle("open");
+      const open = document.getElementById("menuOverlay").classList.toggle("open");
+      // A visible toast must never sit on top of the menu's Close button (B6).
+      if (open) { const t = document.getElementById("toast"); if (t) t.classList.remove("show"); }
     }
 
     function showView(name) {

@@ -22,6 +22,9 @@ const FEATURES = {
 function toast(msg, ms = 4200) {
   const t = document.getElementById("toast");
   if (!t) return;
+  // Never draw over the open menu: the toast sat on top of its Close button on phones (B6).
+  const menu = document.getElementById("menuOverlay");
+  if (menu && menu.classList.contains("open")) return;
   t.textContent = msg; t.classList.add("show");
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms);
 }
@@ -54,11 +57,19 @@ function openFeature(name) {
   if (!MEMBER.active) return openJoin(name);
   showView(name);
 }
+// Active or trialing subscription (the Worker's /api/me only reports monthly/yearly as the plan while the subscription is active).
+function hasActiveSub() { return !!(MEMBER.active && (MEMBER.plan === "monthly" || MEMBER.plan === "yearly")); }
+// Subscribers cannot buy a pass (the Worker answers 409 already_member), so do not offer the pass buttons to them.
+function applyJoinPlans() {
+  const hide = hasActiveSub();
+  document.querySelectorAll("#joinModal .join-plan.pass, #joinModal .join-plan.pass1mo").forEach((b) => { b.hidden = hide; });
+}
 function openJoin(feature) {
   const f = FEATURES[feature] || FEATURES.plans;
   document.getElementById("joinTitle").textContent = f.title + " is for members";
   document.getElementById("joinBlurb").textContent = f.blurb;
   document.getElementById("joinMsg").textContent = "";
+  applyJoinPlans();
   document.getElementById("joinModal").classList.add("open");
 }
 function closeJoin() { document.getElementById("joinModal").classList.remove("open"); }
@@ -69,13 +80,18 @@ async function startCheckout(plan) {
   if (!API_ON || !CHECKOUT_ON) return say("Memberships are opening soon. Check back shortly!");
   const r = await api("/api/checkout", { method: "POST", body: { plan } });
   if (r.ok && r.data && r.data.url) { window.location.href = r.data.url; return; }
-  if (r.status === 409) { say("You already have an active membership."); return; }
+  if (r.status === 409 || (r.data && r.data.error === "already_member")) {
+    say("You already have an active membership, so there is nothing more to buy. Manage it in My Account.");
+    refreshMember();
+    return;
+  }
   if (r.status === 429) { say("Too many tries. Please wait a minute and try again."); return; }
   say("Couldn’t start checkout right now. Please try again.");
 }
 
 // ——— plans + account views ———
 function planCardsHTML() {
+  const noPass = hasActiveSub();
   return `
     <div class="plan-grid year-options">
       <div class="plan-card">
@@ -85,13 +101,13 @@ function planCardsHTML() {
         <ul><li>$4/month, auto-renew, cancel anytime</li><li>Renews automatically every month until you cancel. Cancel anytime in My Account → Manage membership.</li><li>Full access to every members feature</li></ul>
         <button class="plan-btn" type="button" onclick="startCheckout('monthly')">Join monthly · auto-renew</button>
       </div>
-      <div class="plan-card">
+      ${noPass ? "" : `<div class="plan-card">
         <div class="plan-name">1-Month Pass (no auto-renew)</div>
         <div class="plan-price">$4<span> once</span></div>
         <div class="plan-sub">One month of access, no renewal</div>
         <ul><li>$4 for one month, no renewal</li><li>Pay $4 once, one month of access, never charged again unless you buy another</li><li>Full access to every members feature</li></ul>
         <button class="plan-btn" type="button" onclick="startCheckout('pass1mo')">Buy a 1-month pass</button>
-      </div>
+      </div>`}
       <div class="plan-card best">
         <div class="plan-ribbon">Saves $18</div>
         <div class="plan-name">Yearly (auto-renews)</div>
@@ -100,13 +116,13 @@ function planCardsHTML() {
         <ul><li>$30/year, auto-renew, cancel anytime</li><li>Renews automatically every year until you cancel. Cancel anytime in My Account → Manage membership.</li><li>Full access to every members feature</li></ul>
         <button class="plan-btn best" type="button" onclick="startCheckout('yearly')">Join yearly · auto-renew</button>
       </div>
-      <div class="plan-card">
+      ${noPass ? "" : `<div class="plan-card">
         <div class="plan-name">12-Month Pass (no auto-renew)</div>
         <div class="plan-price">$30<span> once</span></div>
         <div class="plan-sub">Same savings, no automatic renewal</div>
         <ul><li>$30 for 12 months, no renewal</li><li>Pay $30 once, 12 months of access, never charged again unless you buy another</li><li>Full access to every members feature</li></ul>
         <button class="plan-btn" type="button" onclick="startCheckout('pass')">Buy a 12-month pass</button>
-      </div>
+      </div>`}
     </div>`;
 }
 function renderPlans() {
@@ -144,9 +160,9 @@ function renderAccount() {
       ? `Your pass ends on ${fmtDate(MEMBER.expiresAt)}. It does not auto-renew. Access stops then unless you buy another.`
       : MEMBER.renews ? (MEMBER.cancelAtPeriodEnd ? `Access until ${fmtDate(MEMBER.renews)} (set to cancel)` : `Renews ${fmtDate(MEMBER.renews)}`) : "";
     const portalBtn = isPass
-      ? `<button class="plan-btn" type="button" onclick="openPortal()">View receipts</button>
+      ? `<button class="plan-btn" type="button" onclick="openPortal()">View receipts</button>` + (hasActiveSub() ? "" : `
          <button class="plan-btn ghost" type="button" onclick="startCheckout('pass1mo')">Buy a 1-month pass</button>
-         <button class="plan-btn ghost" type="button" onclick="startCheckout('pass')">Buy a 12-month pass</button>`
+         <button class="plan-btn ghost" type="button" onclick="startCheckout('pass')">Buy a 12-month pass</button>`)
       : `<button class="plan-btn" type="button" onclick="openPortal()">Manage membership</button>`;
     const portalNote = isPass
       ? `This pass does not renew. View receipts opens Stripe’s secure page for invoices only.`
@@ -255,6 +271,7 @@ async function refreshMember() {
 function applyMemberUI() {
   document.body.classList.toggle("is-member", !!MEMBER.active);
   renderCateringEarly();
+  applyJoinPlans();
   const act = document.querySelector(".view-section.active");
   if (act && act.id === "view-account") renderAccount();
   if (act && act.id === "view-plans") renderPlans();
@@ -365,6 +382,6 @@ document.addEventListener("DOMContentLoaded", function startMembers() {
   if (results) new MutationObserver(() => maybeShowInstallBar()).observe(results, { childList: true });
   handleReturnParams().then((reloading) => {
     if (reloading) return;
-    refreshMember().then(() => { if (sessionStorage.getItem("foodie:welcome")) { sessionStorage.removeItem("foodie:welcome"); if (MEMBER.active) { toast("Welcome, member! 🎉 Everything is unlocked."); } } });
+    refreshMember().then(() => { if (sessionStorage.getItem("foodie:welcome")) { sessionStorage.removeItem("foodie:welcome"); if (MEMBER.active) { toast("Welcome, member! 🎉 Everything is unlocked.", 3000); } } });
   });
 });
