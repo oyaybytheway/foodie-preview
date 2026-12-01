@@ -1,4 +1,4 @@
-const CACHE_VERSION = "foodie-v20261201p";
+const CACHE_VERSION = "foodie-v20261201q";
 const CACHE_NAME = CACHE_VERSION;
 const PRECACHE = [
   "./",
@@ -42,6 +42,8 @@ function isHtmlRequest(request) {
 function shouldCache(request, response) {
   if (!response || !response.ok) return false;
   const url = new URL(request.url);
+  // Never cache sign-in or checkout return URLs (tokens / session ids in the query).
+  if (url.search) return false;
   if (url.origin === self.location.origin) return true;
   return STATIC_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith("." + h));
 }

@@ -71,3 +71,8 @@ body.is-member .menu-item.locked .lock { display: none; }
 .gas-avg { display: flex; gap: 12px; align-items: center; margin: 8px 16px; background: #eff6ff; border-radius: 14px; padding: 10px 12px; }
 .gas-avg-val { font-size: 1.8rem; font-weight: 900; color: #1d4ed8; }
 .gas-avg-val span { font-size: .8rem; color: #555; }
+
+.join-cancel { font-size: .8rem; color: #333; margin: 8px 0 4px; line-height: 1.4; }
+.join-legal, .legal-links, .join-link { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; }
+.join-close { min-width: 44px; min-height: 44px; }
+.loc-btn, .zip-btn { min-height: 44px; }

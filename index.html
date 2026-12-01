@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#e85d04" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -554,14 +554,14 @@
 
   <div id="view-foodie" class="view-section active">
   <div class="zip-row" id="zipRow">
-    <input class="zip-input" id="zipInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Enter ZIP code (e.g. 33511)" />
+    <input class="zip-input" id="zipInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Enter ZIP code (e.g. 33511)" aria-label="US ZIP code" />
     <button class="zip-btn" onclick="searchByZip()">Go</button>
   </div>
 
 
   <div class="controls">
     <span class="range-label">Search radius</span>
-    <select class="range-select" id="rangeSelect" onchange="onRangeChange()">
+    <select class="range-select" id="rangeSelect" onchange="onRangeChange()" aria-label="Search radius">
       <option value="2">2 miles</option>
       <option value="5">5 miles</option>
       <option value="10" selected>10 miles</option>
@@ -687,7 +687,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         <button class="join-plan" type="button" onclick="startCheckout('monthly')">
           <span class="jp-name">Monthly</span>
           <span class="jp-price">$4/month</span>
-          <span class="jp-explain">Billed every month. Cancel anytime.</span>
+          <span class="jp-explain">Renews automatically every month until you cancel.</span>
         </button>
         <button class="join-plan yearly" type="button" onclick="startCheckout('yearly')">
           <span class="jp-name">Yearly (auto-renews)</span>
@@ -701,7 +701,8 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         </button>
       </div>
       <div class="join-msg" id="joinMsg" role="status"></div>
-      <p class="join-save">Kids-eat-free nights and daily specials can add up fast, so members could earn their membership back in a week. Savings vary by place and day.</p>
+      <p class="join-save">Kids-eat-free nights and daily specials can add up. Savings vary by place and day.</p>
+      <p class="join-cancel">Monthly and yearly plans renew automatically until you cancel. Cancel anytime in My Account → Manage membership; you keep access until the period you already paid for ends. A 12-month pass does not auto-renew.</p>
       <p class="join-legal">By joining you agree to our <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund Policy</a>. Those pages are drafts pending owner approval.</p>
       <button class="join-link" type="button" onclick="closeJoin(); showView('account')">Already a member? Sign in</button>
     </div>
@@ -723,7 +724,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <div class="footer-note">Foodie · Nationwide (USA) · Nearby places within selected radius · Map on demand · Currently operating only · Updated Aug 10, 2026
+  <div class="footer-note">Foodie · Nationwide (USA) · Nearby places within selected radius · Map on demand · Currently operating only · Updated Dec 1, 2026
     <div class="legal-links"><a href="./privacy.html">Privacy</a> · <a href="./terms.html">Terms</a> · <a href="./refunds.html">Refunds</a> <span>(drafts)</span></div>
   </div>
 
@@ -855,7 +856,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     ];
 
 
-    // ——— Kids eat free / kids discount deals (re-verified Nov 11, 2026; Red Robin promo ended Nov 4; Chili’s and Moe’s kids deals ended; participation varies) ———
+    // ——— Kids-deal helpers (member data is loaded from the Worker, never stored here) ———
     // days: 0=Sun … 6=Sat, or "daily". Matched by restaurant name (curated + live).
     // Kids deals are MEMBERS-ONLY data: they live only on the Worker (separate foodie-worker repo, never in this public repo) and are loaded by members.js
     // into KIDS_DEALS only for verified members. Free visitors never receive them.
@@ -869,7 +870,9 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const d = kidsDealFor(name);
       if (!d || d.days === "varies") return "";
       const today = kidsToday(d) ? ` <span class="badge kids-today">TODAY</span>` : "";
-      return `<div class="info-row kids-row">👶 <strong>Kids:</strong> ${d.text}${today} <a href="${d.src}" target="_blank" rel="noopener">source</a> <span class="muted">· participation varies, confirm first</span></div>`;
+      const src = (d.src && /^https:\/\//.test(d.src)) ? d.src : "";
+      const srcLink = src ? ` <a href="${escHtml(src)}" target="_blank" rel="noopener">source</a>` : "";
+      return `<div class="info-row kids-row">👶 <strong>Kids:</strong> ${escHtml(d.text)}${today}${srcLink} <span class="muted">· participation varies, confirm first</span></div>`;
     }
     function passesKidsFilter(name) {
       const f = kidsMode;
@@ -996,7 +999,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           ${r.phone && r.phone !== "See listing" ? `<div class="info-row">📞 <a href="tel:${escHtml(String(r.phone).replace(/[^0-9+]/g,""))}">${escHtml(r.phone)}</a></div>` : ""}
           ${kidsLine(r.name)}
           <div class="notes">Public ${escHtml(r.pubSource)} rating ${r.pubRating.toFixed(1)} from ${Number(r.pubCount).toLocaleString()} reviews · weighted so places with more reviews rank more fairly · last verified ${escHtml(r.pubVerified)}</div>
-          <button class="map-btn" onclick="showOnMap(${r.lat}, ${r.lng}, '${jsStr(r.name)}', '${jsStr(addr)}')">📍 Show on map</button>
+          ${mapBtn(r.lat, r.lng, r.name, addr)}
         </div>`;
       }).join("");
       refreshMap(top);
@@ -1636,9 +1639,9 @@ Each card has a <strong>Show on map</strong> button.<br><br>
 
     async function queryOverpassEndpoints(query, timeoutMs) {
       const groups = [
-        ["https://overpass.openstreetmap.fr/api/interpreter", "https://overpass.private.coffee/api/interpreter"],
-        ["https://lz4.overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"],
-        ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+        ["https://overpass.private.coffee/api/interpreter", "https://lz4.overpass-api.de/api/interpreter"],
+        ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"],
+        ["https://overpass.openstreetmap.fr/api/interpreter"]
       ];
       for (const endpoints of groups) {
         const controllers = endpoints.map(() => new AbortController());
@@ -1752,7 +1755,12 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     }
 
     function escHtml(v) {
-      return String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      return String(v == null ? "" : v).replace(/[&<>"'`]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" }[c]));
+    }
+    function mapBtn(lat, lng, name, addr) {
+      const la = Number(lat), ln = Number(lng);
+      if (!Number.isFinite(la) || !Number.isFinite(ln)) return "";
+      return `<button type="button" class="map-btn" data-lat="${escHtml(String(la))}" data-lng="${escHtml(String(ln))}" data-name="${escHtml(name || "")}" data-addr="${escHtml(addr || "")}">📍 Show on map</button>`;
     }
     function jsStr(v) {
       return String(v == null ? "" : v).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
@@ -2028,7 +2036,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           ${busyEstimate(r)}
           ${kidsLine(r.name)}
           <div class="notes">${note}</div>
-          <button class="map-btn" onclick="showOnMap(${r.lat}, ${r.lng}, '${jsStr(r.name)}', '${jsStr(addr)}')">📍 Show on map</button>
+          ${mapBtn(r.lat, r.lng, r.name, addr)}
         </div>`;
     }
     function curatedCardHTML(r, i) {
@@ -2090,7 +2098,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
             </div>
             ${kidsLine(r.name)}
             <div class="notes">${escHtml(r.notes)}</div>
-            <button class="map-btn" onclick="showOnMap(${r.lat}, ${r.lng}, '${jsStr(r.name)}', '${jsStr(enrichUsAddress(r.address || ""))}')">📍 Show on map</button>
+            ${mapBtn(r.lat, r.lng, r.name, enrichUsAddress(r.address || ""))}
           </div>
         `;
     }
@@ -2197,6 +2205,17 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     }
 
     // Show / focus the map on one restaurant from the current results
+    if (!window.__foodieMapClick) {
+      window.__foodieMapClick = true;
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest && e.target.closest("button.map-btn[data-lat]");
+        if (!btn) return;
+        const lat = Number(btn.getAttribute("data-lat"));
+        const lng = Number(btn.getAttribute("data-lng"));
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        showOnMap(lat, lng, btn.getAttribute("data-name") || "", btn.getAttribute("data-addr") || "");
+      });
+    }
     function showOnMap(lat, lng, name, address) {
       const foodie = document.getElementById("view-foodie");
       if (foodie && !foodie.classList.contains("active")) {
@@ -2365,7 +2384,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           <div class="info-row">📍 <a class="dir-link" href="${escHtml(dir)}" target="_blank" rel="noopener">${escHtml(addr)}</a></div>
           ${kidsLine(r.name)}
           <div class="notes">${escHtml(r.desc)} <a href="${escHtml(r.src)}" target="_blank" rel="noopener">source</a></div>
-          <button class="map-btn" onclick="showOnMap(${r.lat}, ${r.lng}, '${jsStr(r.name)}', '${jsStr(addr)}')">📍 Show on map</button>
+          ${mapBtn(r.lat, r.lng, r.name, addr)}
         </div>`;
       }).join("");
     }
