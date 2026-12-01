@@ -685,24 +685,29 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       <p class="join-headline alt">$30 a year saves you $18!</p>
       <div class="join-plans">
         <button class="join-plan" type="button" onclick="startCheckout('monthly')">
-          <span class="jp-name">Monthly</span>
+          <span class="jp-name">Monthly (auto-renews)</span>
           <span class="jp-price">$4/month</span>
-          <span class="jp-explain">Renews automatically every month until you cancel.</span>
+          <span class="jp-explain">$4/month, auto-renew, cancel anytime. Renews automatically every month until you cancel.</span>
+        </button>
+        <button class="join-plan pass1mo" type="button" onclick="startCheckout('pass1mo')">
+          <span class="jp-name">1-Month Pass (no auto-renew)</span>
+          <span class="jp-price">$4 once</span>
+          <span class="jp-explain">$4 for one month, no renewal. Never charged again unless you buy another.</span>
         </button>
         <button class="join-plan yearly" type="button" onclick="startCheckout('yearly')">
           <span class="jp-name">Yearly (auto-renews)</span>
           <span class="jp-price">$30 a year</span>
-          <span class="jp-explain">$30 a year, renews automatically every year, cancel anytime.</span>
+          <span class="jp-explain">$30/year, auto-renew, cancel anytime. Renews automatically every year until you cancel.</span>
         </button>
         <button class="join-plan pass" type="button" onclick="startCheckout('pass')">
           <span class="jp-name">12-Month Pass (no auto-renew)</span>
           <span class="jp-price">$30 once</span>
-          <span class="jp-explain">Pay $30 once, 12 months of access, never charged again unless you buy another.</span>
+          <span class="jp-explain">$30 for 12 months, no renewal. Never charged again unless you buy another.</span>
         </button>
       </div>
       <div class="join-msg" id="joinMsg" role="status"></div>
       <p class="join-save">Kids-eat-free nights and daily specials can add up. Savings vary by place and day.</p>
-      <p class="join-cancel">Monthly and yearly plans renew automatically until you cancel. Cancel anytime in My Account → Manage membership; you keep access until the period you already paid for ends. A 12-month pass does not auto-renew.</p>
+      <p class="join-cancel">Monthly and yearly plans renew automatically until you cancel. Cancel anytime in My Account → Manage membership; you keep access until the period you already paid for ends. A 1-month or 12-month pass does not auto-renew.</p>
       <p class="join-legal">By joining you agree to our <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund Policy</a>. Those pages are drafts pending owner approval.</p>
       <button class="join-link" type="button" onclick="closeJoin(); showView('account')">Already a member? Sign in</button>
     </div>
