@@ -1,0 +1,28 @@
+# Cloudflare Pages response headers (applies on foodieapp.app once this is deployed).
+# GitHub Pages ignores this file.
+#
+# CSP notes:
+# - The app still uses inline <script>/<style> and onclick handlers, so 'unsafe-inline' is
+#   required for script/style until those move into files. This CSP does not stop XSS from
+#   inline handlers (see F1); it does stop unexpected third-party script, framing, and
+#   unexpected network destinations.
+# - Built from what https://foodieapp.app actually loads (Dec 1, 2026), plus membership
+#   hosts so this file will not break the Worker or Stripe checkout when those land on main.
+# - Live loads: unpkg Leaflet (JS/CSS/marker images) and OpenStreetMap tiles; Overpass,
+#   Nominatim, and zippopotam.us for place/ZIP lookup. No Google Fonts (system UI fonts).
+# - Google Places (places.googleapis.com) is optional; main's config.js key is empty today
+#   but is allowed so turning the key on does not break the page.
+# - Membership API: same-origin /api/* ('self') or the current test Worker at
+#   foodie-api-test.oyaymusic.workers.dev. Stripe Checkout / Customer Portal are allowed
+#   for form-action and connect-src.
+# - Cloudflare Web Analytics (static.cloudflareinsights.com) is allowed so a Pages beacon
+#   is not blocked if it is (or later becomes) injected.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://unpkg.com https://overpass-api.de https://lz4.overpass-api.de https://overpass.openstreetmap.fr https://overpass.private.coffee https://overpass.kumi.systems https://maps.mail.ru https://nominatim.openstreetmap.org https://api.zippopotam.us https://places.googleapis.com https://foodie-api-test.oyaymusic.workers.dev https://checkout.stripe.com https://billing.stripe.com https://static.cloudflareinsights.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()
+/sw.js
+  Cache-Control: no-cache

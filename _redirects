@@ -1,0 +1,4 @@
+# Serve one canonical host after deploy. www currently points at the same
+# Pages project as the apex and does not redirect on its own.
+https://www.foodieapp.app/* https://foodieapp.app/:splat 301
+http://www.foodieapp.app/* https://foodieapp.app/:splat 301
