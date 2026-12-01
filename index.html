@@ -682,8 +682,23 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       <p class="join-blurb" id="joinBlurb"></p>
       <p class="join-headline">Join for only $4 a month! Cheaper than a cup of Starbucks!</p>
       <p class="join-headline alt">$30 a year saves you $18!</p>
-      <button class="plan-btn" type="button" onclick="startCheckout('monthly')">Join monthly · $4/mo</button>
-      <button class="plan-btn best" type="button" onclick="startCheckout('yearly')">Join yearly · $30/yr</button>
+      <div class="join-plans">
+        <button class="join-plan" type="button" onclick="startCheckout('monthly')">
+          <span class="jp-name">Monthly</span>
+          <span class="jp-price">$4/month</span>
+          <span class="jp-explain">Billed every month. Cancel anytime.</span>
+        </button>
+        <button class="join-plan yearly" type="button" onclick="startCheckout('yearly')">
+          <span class="jp-name">Yearly (auto-renews)</span>
+          <span class="jp-price">$30 a year</span>
+          <span class="jp-explain">$30 a year, renews automatically every year, cancel anytime.</span>
+        </button>
+        <button class="join-plan pass" type="button" onclick="startCheckout('pass')">
+          <span class="jp-name">12-Month Pass (no auto-renew)</span>
+          <span class="jp-price">$30 once</span>
+          <span class="jp-explain">Pay $30 once, 12 months of access, never charged again unless you buy another.</span>
+        </button>
+      </div>
       <div class="join-msg" id="joinMsg" role="status"></div>
       <p class="join-save">Kids-eat-free nights and daily specials can add up fast, so members could earn their membership back in a week. Savings vary by place and day.</p>
       <button class="join-link" type="button" onclick="closeJoin(); showView('account')">Already a member? Sign in</button>

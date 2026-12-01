@@ -5,7 +5,7 @@ const API_ON = typeof FOODIE_API_BASE !== "undefined" && FOODIE_API_BASE !== nul
 const FOODIE_API = API_ON ? String(FOODIE_API_BASE).replace(/\/$/, "") : "";
 const CHECKOUT_ON = typeof CHECKOUT_ENABLED !== "undefined" && CHECKOUT_ENABLED === true;
 
-const MEMBER = { loaded: false, signedIn: false, active: false, plan: null, renews: null, cancelAtPeriodEnd: false, email: null };
+const MEMBER = { loaded: false, signedIn: false, active: false, plan: null, renews: null, expiresAt: null, cancelAtPeriodEnd: false, email: null };
 let MEMBER_DATA = null;     // { kidsDeals, kidsOverpassNames, kidsNominatimQueries, specials, daily }
 let KIDS_DEALS = [];        // compiled from MEMBER_DATA for members only
 let MEMBER_SPECIALS = {};   // restaurant id -> text (members only)
@@ -82,16 +82,25 @@ function planCardsHTML() {
         <div class="plan-name">Monthly</div>
         <div class="plan-price">$4<span>/month</span></div>
         <div class="plan-sub">Cheaper than a cup of Starbucks!</div>
-        <ul><li>Full access to every members feature</li><li>Early access to Catering</li><li>Cancel anytime</li></ul>
+        <ul><li>Full access to every members feature</li><li>Early access to Catering</li><li>Billed every month. Cancel anytime.</li></ul>
         <button class="plan-btn" type="button" onclick="startCheckout('monthly')">Join monthly</button>
       </div>
+    </div>
+    <div class="plan-grid year-options">
       <div class="plan-card best">
-        <div class="plan-ribbon">Best value</div>
-        <div class="plan-name">Yearly</div>
+        <div class="plan-ribbon">Saves $18</div>
+        <div class="plan-name">Yearly (auto-renews)</div>
         <div class="plan-price">$30<span>/year</span></div>
         <div class="plan-sub">$30 a year saves you $18!</div>
-        <ul><li>Full access for 12 months from your purchase date</li><li>Early access to Catering</li><li>Manage or cancel anytime</li></ul>
-        <button class="plan-btn best" type="button" onclick="startCheckout('yearly')">Join yearly</button>
+        <ul><li>Yearly (auto-renews): $30 a year, renews automatically every year, cancel anytime</li><li>Full access to every members feature</li><li>Early access to Catering</li></ul>
+        <button class="plan-btn best" type="button" onclick="startCheckout('yearly')">Join yearly · auto-renew</button>
+      </div>
+      <div class="plan-card">
+        <div class="plan-name">12-Month Pass (no auto-renew)</div>
+        <div class="plan-price">$30<span> once</span></div>
+        <div class="plan-sub">Same savings, no automatic renewal</div>
+        <ul><li>12-Month Pass (no auto-renew): pay $30 once, 12 months of access, never charged again unless you buy another</li><li>Full access to every members feature</li><li>Early access to Catering</li></ul>
+        <button class="plan-btn" type="button" onclick="startCheckout('pass')">Buy a 12-month pass</button>
       </div>
     </div>`;
 }
@@ -123,15 +132,25 @@ function renderAccount() {
   if (!API_ON) { box.innerHTML = `<div class="empty">Member accounts are opening soon.</div>`; return; }
   if (!MEMBER.loaded) { box.innerHTML = `<div class="empty">Loading…</div>`; return; }
   if (MEMBER.active) {
-    const plan = MEMBER.plan === "yearly" ? "Yearly ($30/year)" : MEMBER.plan === "monthly" ? "Monthly ($4/month)" : "Member";
-    const when = MEMBER.renews ? (MEMBER.cancelAtPeriodEnd ? `Access until ${fmtDate(MEMBER.renews)} (set to cancel)` : `Renews ${fmtDate(MEMBER.renews)}`) : "";
+    const isPass = MEMBER.plan === "pass";
+    const plan = isPass ? "12-Month Pass (no auto-renew)" : MEMBER.plan === "yearly" ? "Yearly ($30/year, auto-renews)" : MEMBER.plan === "monthly" ? "Monthly ($4/month)" : "Member";
+    const when = isPass && MEMBER.expiresAt
+      ? `Your 12-month pass ends on ${fmtDate(MEMBER.expiresAt)}. Access stops then unless you buy another.`
+      : MEMBER.renews ? (MEMBER.cancelAtPeriodEnd ? `Access until ${fmtDate(MEMBER.renews)} (set to cancel)` : `Renews ${fmtDate(MEMBER.renews)}`) : "";
+    const portalBtn = isPass
+      ? `<button class="plan-btn" type="button" onclick="openPortal()">View receipts</button>
+         <button class="plan-btn ghost" type="button" onclick="startCheckout('pass')">Buy another 12-month pass</button>`
+      : `<button class="plan-btn" type="button" onclick="openPortal()">Manage membership</button>`;
+    const portalNote = isPass
+      ? `This pass does not renew. View receipts opens Stripe’s secure page for invoices only.`
+      : `Manage opens Stripe’s secure page to update your card, see invoices, or cancel.`;
     box.innerHTML = `<div class="account-card"><div class="plans-hero"><h2>Foodie member 💎</h2></div>
       <div class="info-row"><strong>Plan:</strong> ${escHtml(plan)}</div>
       ${when ? `<div class="info-row">${escHtml(when)}</div>` : ""}
       <div class="info-row muted">${escHtml(MEMBER.email || "")}</div>
-      <button class="plan-btn" type="button" onclick="openPortal()">Manage membership</button>
+      ${portalBtn}
       <button class="plan-btn ghost" type="button" onclick="signOut()">Sign out</button>
-      <p class="fineprint">Manage opens Stripe’s secure page to update your card, see invoices, or cancel.</p></div>`;
+      <p class="fineprint">${portalNote}</p></div>`;
     return;
   }
   if (MEMBER.signedIn) {
@@ -216,7 +235,7 @@ function renderMemberSpecials() {
 async function refreshMember() {
   if (!API_ON) { MEMBER.loaded = true; applyMemberUI(); return; }
   const me = await api("/api/me");
-  if (me.ok && me.data) Object.assign(MEMBER, { signedIn: !!me.data.signedIn, active: !!me.data.active, email: me.data.email || null, plan: me.data.plan || null, renews: me.data.renews || null, cancelAtPeriodEnd: !!me.data.cancelAtPeriodEnd });
+  if (me.ok && me.data) Object.assign(MEMBER, { signedIn: !!me.data.signedIn, active: !!me.data.active, email: me.data.email || null, plan: me.data.plan || null, renews: me.data.renews || null, expiresAt: me.data.expiresAt || null, cancelAtPeriodEnd: !!me.data.cancelAtPeriodEnd });
   if (MEMBER.active) {
     const d = await api("/api/member-data");
     if (d.ok && d.data) compileMemberData(d.data); else MEMBER.active = false;
