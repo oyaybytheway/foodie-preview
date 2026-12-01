@@ -1,4 +1,4 @@
-const CACHE_VERSION = "foodie-v20261201s";
+const CACHE_VERSION = "foodie-v20261201t";
 const CACHE_NAME = CACHE_VERSION;
 const PRECACHE = [
   "./",
@@ -13,6 +13,7 @@ const PRECACHE = [
   "./boost.js",
   "./members.css",
   "./icons/apple-touch-icon.png",
+  "./icons/icon-512-maskable.png",
   "./images/catering-chef.jpg"
 ];
 const STATIC_HOSTS = ["unpkg.com"];
