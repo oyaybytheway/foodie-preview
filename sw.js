@@ -1,4 +1,4 @@
-const CACHE_VERSION = "foodie-v20261201u";
+const CACHE_VERSION = "foodie-v20261201v";
 const CACHE_NAME = CACHE_VERSION;
 const PRECACHE = [
   "./",

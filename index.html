@@ -781,7 +781,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       <div class="join-msg" id="joinMsg" role="status"></div>
       <p class="join-save">Kids-eat-free nights and daily specials can add up. Savings vary by place and day.</p>
       <p class="join-cancel">Monthly and yearly plans renew automatically until you cancel. Cancel anytime in My Account → Manage membership; you keep access until the period you already paid for ends. A 1-month or 12-month pass does not auto-renew.</p>
-      <p class="join-legal">By joining you agree to our <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund Policy</a>. Those pages are drafts pending owner approval.</p>
+      <p class="join-legal">By joining you agree to our <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund Policy</a>.</p>
       <button class="join-link" type="button" onclick="closeJoin(); showView('account')">Already a member? Sign in</button>
     </div>
   </div>
@@ -803,7 +803,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <div class="footer-note">Foodie · Nationwide (USA) · Nearby places within selected radius · Map on demand · Currently operating only · Updated Dec 1, 2026
-    <div class="legal-links"><a href="./privacy.html">Privacy</a> · <a href="./terms.html">Terms</a> · <a href="./refunds.html">Refunds</a> <span>(drafts)</span></div>
+    <div class="legal-links"><a href="./privacy.html">Privacy</a> · <a href="./terms.html">Terms</a> · <a href="./refunds.html">Refunds</a></div>
   </div>
 
   <script src="./config.js"></script>
@@ -939,24 +939,43 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     // Kids deals are MEMBERS-ONLY data: they live only on the Worker (separate foodie-worker repo, never in this public repo) and are loaded by members.js
     // into KIDS_DEALS only for verified members. Free visitors never receive them.
     const DAY_ABBR = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-    function kidsDealFor(name) { return KIDS_DEALS.find(d => d.re.test(name || "")) || null; }
+    // A deal with a `locations` list ([{city, state}]) only applies when the place's address names one of those cities
+    // (city and state both present). A place with no usable address never matches a location-limited deal.
+    function kidsLocationOk(deal, address) {
+      if (!deal.locations) return true;
+      const a = String(address || "");
+      if (!a) return false;
+      return deal.locations.some(l => {
+        if (!l || !l.city || !l.state) return false;
+        const city = String(l.city).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const st = String(l.state).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp("\\b" + city + "\\b", "i").test(a) && new RegExp("\\b" + st + "\\b", "i").test(a);
+      });
+    }
+    // Accepts a place object ({name, address}) or just a name string (then location-limited deals never match).
+    function kidsDealFor(nameOrPlace, address) {
+      const isObj = nameOrPlace && typeof nameOrPlace === "object";
+      const name = isObj ? nameOrPlace.name : nameOrPlace;
+      const addr = address != null ? address : (isObj ? nameOrPlace.address : "");
+      return KIDS_DEALS.find(d => d.re.test(name || "") && kidsLocationOk(d, addr)) || null;
+    }
     function kidsToday(deal, day = new Date().getDay()) {
       return !!deal && (deal.days === "daily" || (Array.isArray(deal.days) && deal.days.includes(day)));
     }
-    function kidsLine(name) {
+    function kidsLine(place) {
       if (!MEMBER.active) return lockedRow();
-      const d = kidsDealFor(name);
+      const d = kidsDealFor(place);
       if (!d || d.days === "varies") return "";
       const today = kidsToday(d) ? ` <span class="badge kids-today">TODAY</span>` : "";
       const src = (d.src && /^https:\/\//.test(d.src)) ? d.src : "";
       const srcLink = src ? ` <a href="${escHtml(src)}" target="_blank" rel="noopener">source</a>` : "";
       return `<div class="info-row kids-row">👶 <strong>Kids:</strong> ${escHtml(d.text)}${today}${srcLink} <span class="muted">· participation varies, confirm first</span></div>`;
     }
-    function passesKidsFilter(name) {
+    function passesKidsFilter(place) {
       const f = kidsMode;
       if (f === "off") return true;
       if (!MEMBER.active) return false;
-      const d = kidsDealFor(name);
+      const d = kidsDealFor(place);
       if (f === "any") return !!d && d.days !== "varies";
       return kidsToday(d);
     }
@@ -1031,7 +1050,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       TALK_RATINGS.forEach(t => {
         const base = restaurants.find(r => namesMatch(r.name, t.name));
         if (!base) return;
-        if (!passesKidsFilter(base.name)) return;
+        if (!passesKidsFilter(base)) return;
         const dist = milesBetween(origin.lat, origin.lng, base.lat, base.lng);
         if (dist > selectedRange) return;
         rows.push({
@@ -1075,7 +1094,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           </div>
           <div class="info-row">📍 <a class="dir-link" href="${escHtml(dir)}" target="_blank" rel="noopener">${escHtml(addr || "See map")}</a></div>
           ${r.phone && r.phone !== "See listing" ? `<div class="info-row">📞 <a href="tel:${escHtml(String(r.phone).replace(/[^0-9+]/g,""))}">${escHtml(r.phone)}</a></div>` : ""}
-          ${kidsLine(r.name)}
+          ${kidsLine(r)}
           <div class="notes">Public ${escHtml(r.pubSource)} rating ${r.pubRating.toFixed(1)} from ${Number(r.pubCount).toLocaleString()} reviews · weighted so places with more reviews rank more fairly · last verified ${escHtml(r.pubVerified)}</div>
           ${mapBtn(r.lat, r.lng, r.name, addr)}
         </div>`;
@@ -1263,7 +1282,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           const dist = milesBetween(origin.lat, origin.lng, r.lat, r.lng);
           return { ...r, chain: true, dist, score: liveScore({ ...r, chain: true, dist }, range) }; // all extras are chains
         })
-        .filter(r => r.dist <= range && matchesCuratedCat(r, cat) && passesKidsFilter(r.name));
+        .filter(r => r.dist <= range && matchesCuratedCat(r, cat) && passesKidsFilter(r));
     }
     function houseNumber(address) {
       const m = String(address || "").match(/\b(\d{2,6})\b/);
@@ -1320,7 +1339,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           "live-merge-timeout"
         );
         if (mySeq !== scourSeq) return;
-        const filtered = (osmList || []).filter(r => matchesCategory(r, selectedCat) && passesKidsFilter(r.name))
+        const filtered = (osmList || []).filter(r => matchesCategory(r, selectedCat) && passesKidsFilter(r))
           .map(r => (kidsMode !== "off" && !r.rating) ? { ...r, ...(cachedGoogleRating(r) || {}) } : r);
         const merged = mergeCuratedAndLive(seedList, filtered);
         merged.forEach(r => {
@@ -1385,7 +1404,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         }
 
         const origin = userPos;
-        let list = restaurants.filter(r => matchesCuratedCat(r, selectedCat) && passesKidsFilter(r.name));
+        let list = restaurants.filter(r => matchesCuratedCat(r, selectedCat) && passesKidsFilter(r));
         list = list.map(r => {
           const dist = milesBetween(origin.lat, origin.lng, r.lat, r.lng);
           return { ...r, dist };
@@ -1420,7 +1439,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         withTimeout(fetchOverpassRestaurants(origin.lat, origin.lng, selectedRange, selectedCat), 42000, "search-timeout")
           .then(osmList => {
             if (mySeq !== scourSeq) return;
-            osmList = (osmList || []).filter(r => matchesCategory(r, selectedCat) && passesKidsFilter(r.name))
+            osmList = (osmList || []).filter(r => matchesCategory(r, selectedCat) && passesKidsFilter(r))
               .map(r => (kidsMode !== "off" && !r.rating) ? { ...r, ...(cachedGoogleRating(r) || {}) } : r);
             if (!osmList.length) {
               const kf = kidsMode;
@@ -2112,7 +2131,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
             return rows.join("");
           })()}
           ${busyEstimate(r)}
-          ${kidsLine(r.name)}
+          ${kidsLine(r)}
           <div class="notes">${note}</div>
           ${mapBtn(r.lat, r.lng, r.name, addr)}
         </div>`;
@@ -2174,7 +2193,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
             <div class="busy-bar" title="Relative busyness">
               <div class="busy-fill" style="width:${r.busy || 0}%"></div>
             </div>
-            ${kidsLine(r.name)}
+            ${kidsLine(r)}
             <div class="notes">${escHtml(r.notes)}</div>
             ${mapBtn(r.lat, r.lng, r.name, enrichUsAddress(r.address || ""))}
           </div>
@@ -2460,7 +2479,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           </div>
           ${r.hours ? `<div class="info-row">🕐 ${escHtml(r.hours)}</div>` : ""}
           <div class="info-row">📍 <a class="dir-link" href="${escHtml(dir)}" target="_blank" rel="noopener">${escHtml(addr)}</a></div>
-          ${kidsLine(r.name)}
+          ${kidsLine(r)}
           <div class="notes">${escHtml(r.desc)} <a href="${escHtml(r.src)}" target="_blank" rel="noopener">source</a></div>
           ${mapBtn(r.lat, r.lng, r.name, addr)}
         </div>`;

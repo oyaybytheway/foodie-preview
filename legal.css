@@ -1,4 +1,4 @@
-/* Draft legal pages for Foodie (preview only until Oyay approves). */
+/* Legal pages for Foodie (privacy, terms, refunds). */
 :root { --orange:#e85d04; --orange-dark:#d00000; --green:#2d6a4f; --text:#1a1a1a; --muted:#555; --bg:#fafafa; --border:#eee; }
 * { box-sizing:border-box; margin:0; padding:0; }
 body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }

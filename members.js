@@ -129,7 +129,7 @@ function renderPlans() {
     `<div class="perk-list">${perks.map(p => `<div class="perk"><span>${p[0]}</span><div><strong>${p[1]}</strong><div class="muted">${p[2]}</div></div></div>`).join("")}</div>` +
     planCardsHTML() + free +
     `<p class="fineprint">Kids-eat-free nights and daily specials can add up. Savings vary by place and day. Monthly and yearly plans renew automatically until you cancel. Cancel anytime in My Account → Manage membership; you keep access until the period you already paid for ends. A 1-month or 12-month pass does not auto-renew. Secure checkout by Stripe; Foodie never sees your card.</p>` +
-    `<p class="legal-links">By joining you agree to our <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund Policy</a> (drafts pending owner approval).</p>`;
+    `<p class="legal-links">By joining you agree to our <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund Policy</a>.</p>`;
 }
 
 function fmtDate(iso) { try { return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); } catch (e) { return ""; } }
@@ -201,7 +201,9 @@ function renderCateringEarly() {
 // ——— member data compile ———
 function compileMemberData(d) {
   MEMBER_DATA = d;
-  KIDS_DEALS = (d.kidsDeals || []).map((k) => { try { return { re: new RegExp(k.pattern, k.flags || "i"), days: k.days, text: k.text, src: k.src }; } catch (e) { return null; } }).filter(Boolean);
+  // Deals the Worker marks hidden:true (unverified / ended) are never compiled, so they can never show.
+  // locations: optional [{city, state}] limits a deal to those places (see kidsDealFor in index.html).
+  KIDS_DEALS = (d.kidsDeals || []).filter((k) => k && !k.hidden).map((k) => { try { return { re: new RegExp(k.pattern, k.flags || "i"), days: k.days, text: k.text, src: k.src, locations: Array.isArray(k.locations) && k.locations.length ? k.locations : null }; } catch (e) { return null; } }).filter(Boolean);
   MEMBER_SPECIALS = {};
   for (const s of d.specials || []) MEMBER_SPECIALS[s.id] = s.text;
 }
