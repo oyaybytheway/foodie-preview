@@ -29,6 +29,8 @@ body.is-member .menu-item.locked .lock { display: none; }
 .join-plan.yearly .jp-price { color: var(--green); }
 .join-plan.pass { border-color: #1d4ed8; }
 .join-plan.pass .jp-price { color: #1d4ed8; }
+.join-plan.pass1mo { border-color: #b45309; }
+.join-plan.pass1mo .jp-price { color: #b45309; }
 .plan-grid.year-options { margin-top: 0; }
 @media (min-width: 520px) {
   .plan-grid.year-options { grid-template-columns: 1fr 1fr; }

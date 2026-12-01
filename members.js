@@ -77,29 +77,34 @@ async function startCheckout(plan) {
 // ——— plans + account views ———
 function planCardsHTML() {
   return `
-    <div class="plan-grid">
+    <div class="plan-grid year-options">
       <div class="plan-card">
-        <div class="plan-name">Monthly</div>
+        <div class="plan-name">Monthly (auto-renews)</div>
         <div class="plan-price">$4<span>/month</span></div>
         <div class="plan-sub">Cheaper than a cup of Starbucks!</div>
-        <ul><li>Full access to every members feature</li><li>Early access to Catering</li><li>Renews automatically every month until you cancel. Cancel anytime in My Account → Manage membership.</li></ul>
-        <button class="plan-btn" type="button" onclick="startCheckout('monthly')">Join monthly</button>
+        <ul><li>$4/month, auto-renew, cancel anytime</li><li>Renews automatically every month until you cancel. Cancel anytime in My Account → Manage membership.</li><li>Full access to every members feature</li></ul>
+        <button class="plan-btn" type="button" onclick="startCheckout('monthly')">Join monthly · auto-renew</button>
       </div>
-    </div>
-    <div class="plan-grid year-options">
+      <div class="plan-card">
+        <div class="plan-name">1-Month Pass (no auto-renew)</div>
+        <div class="plan-price">$4<span> once</span></div>
+        <div class="plan-sub">One month of access, no renewal</div>
+        <ul><li>$4 for one month, no renewal</li><li>Pay $4 once, one month of access, never charged again unless you buy another</li><li>Full access to every members feature</li></ul>
+        <button class="plan-btn" type="button" onclick="startCheckout('pass1mo')">Buy a 1-month pass</button>
+      </div>
       <div class="plan-card best">
         <div class="plan-ribbon">Saves $18</div>
         <div class="plan-name">Yearly (auto-renews)</div>
         <div class="plan-price">$30<span>/year</span></div>
         <div class="plan-sub">$30 a year saves you $18!</div>
-        <ul><li>Yearly (auto-renews): $30 a year, renews automatically every year, cancel anytime</li><li>Full access to every members feature</li><li>Early access to Catering</li></ul>
+        <ul><li>$30/year, auto-renew, cancel anytime</li><li>Renews automatically every year until you cancel. Cancel anytime in My Account → Manage membership.</li><li>Full access to every members feature</li></ul>
         <button class="plan-btn best" type="button" onclick="startCheckout('yearly')">Join yearly · auto-renew</button>
       </div>
       <div class="plan-card">
         <div class="plan-name">12-Month Pass (no auto-renew)</div>
         <div class="plan-price">$30<span> once</span></div>
         <div class="plan-sub">Same savings, no automatic renewal</div>
-        <ul><li>12-Month Pass (no auto-renew): pay $30 once, 12 months of access, never charged again unless you buy another</li><li>Full access to every members feature</li><li>Early access to Catering</li></ul>
+        <ul><li>$30 for 12 months, no renewal</li><li>Pay $30 once, 12 months of access, never charged again unless you buy another</li><li>Full access to every members feature</li></ul>
         <button class="plan-btn" type="button" onclick="startCheckout('pass')">Buy a 12-month pass</button>
       </div>
     </div>`;
@@ -123,7 +128,7 @@ function renderPlans() {
   box.innerHTML = `<div class="plans-hero"><h2>Foodie Members</h2><p>Join for only $4 a month! Cheaper than a cup of Starbucks!</p></div>` +
     `<div class="perk-list">${perks.map(p => `<div class="perk"><span>${p[0]}</span><div><strong>${p[1]}</strong><div class="muted">${p[2]}</div></div></div>`).join("")}</div>` +
     planCardsHTML() + free +
-    `<p class="fineprint">Kids-eat-free nights and daily specials can add up. Savings vary by place and day. Monthly and yearly plans renew automatically until you cancel. Cancel anytime in My Account → Manage membership; you keep access until the period you already paid for ends. A 12-month pass does not auto-renew. Secure checkout by Stripe; Foodie never sees your card.</p>` +
+    `<p class="fineprint">Kids-eat-free nights and daily specials can add up. Savings vary by place and day. Monthly and yearly plans renew automatically until you cancel. Cancel anytime in My Account → Manage membership; you keep access until the period you already paid for ends. A 1-month or 12-month pass does not auto-renew. Secure checkout by Stripe; Foodie never sees your card.</p>` +
     `<p class="legal-links">By joining you agree to our <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund Policy</a> (drafts pending owner approval).</p>`;
 }
 
@@ -133,14 +138,15 @@ function renderAccount() {
   if (!API_ON) { box.innerHTML = `<div class="empty">Member accounts are opening soon.</div>`; return; }
   if (!MEMBER.loaded) { box.innerHTML = `<div class="empty">Loading…</div>`; return; }
   if (MEMBER.active) {
-    const isPass = MEMBER.plan === "pass";
-    const plan = isPass ? "12-Month Pass (no auto-renew)" : MEMBER.plan === "yearly" ? "Yearly ($30/year, auto-renews)" : MEMBER.plan === "monthly" ? "Monthly ($4/month)" : "Member";
+    const isPass = MEMBER.plan === "pass" || MEMBER.plan === "pass1mo";
+    const plan = MEMBER.plan === "pass1mo" ? "1-Month Pass (no auto-renew)" : MEMBER.plan === "pass" ? "12-Month Pass (no auto-renew)" : MEMBER.plan === "yearly" ? "Yearly ($30/year, auto-renews)" : MEMBER.plan === "monthly" ? "Monthly ($4/month, auto-renews)" : "Member";
     const when = isPass && MEMBER.expiresAt
-      ? `Your 12-month pass ends on ${fmtDate(MEMBER.expiresAt)}. Access stops then unless you buy another.`
+      ? `Your pass ends on ${fmtDate(MEMBER.expiresAt)}. It does not auto-renew. Access stops then unless you buy another.`
       : MEMBER.renews ? (MEMBER.cancelAtPeriodEnd ? `Access until ${fmtDate(MEMBER.renews)} (set to cancel)` : `Renews ${fmtDate(MEMBER.renews)}`) : "";
     const portalBtn = isPass
       ? `<button class="plan-btn" type="button" onclick="openPortal()">View receipts</button>
-         <button class="plan-btn ghost" type="button" onclick="startCheckout('pass')">Buy another 12-month pass</button>`
+         <button class="plan-btn ghost" type="button" onclick="startCheckout('pass1mo')">Buy a 1-month pass</button>
+         <button class="plan-btn ghost" type="button" onclick="startCheckout('pass')">Buy a 12-month pass</button>`
       : `<button class="plan-btn" type="button" onclick="openPortal()">Manage membership</button>`;
     const portalNote = isPass
       ? `This pass does not renew. View receipts opens Stripe’s secure page for invoices only.`
