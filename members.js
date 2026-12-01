@@ -282,6 +282,55 @@ async function handleReturnParams() {
 let deferredInstall = null;
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroid = () => /android/i.test(navigator.userAgent);
+const a2hsDefaultPlatform = () => (isIOS() ? "ios" : isAndroid() ? "android" : "ios");
+function pauseA2hsVideos() {
+  ["a2hsVideoIos", "a2hsVideoAndroid"].forEach((id) => {
+    const v = document.getElementById(id);
+    if (v) v.pause();
+  });
+}
+function showA2hsPlatform(platform) {
+  const ios = platform === "ios";
+  const tabIos = document.getElementById("a2hsTabIos");
+  const tabAnd = document.getElementById("a2hsTabAndroid");
+  const panelIos = document.getElementById("a2hsPanelIos");
+  const panelAnd = document.getElementById("a2hsPanelAndroid");
+  if (!tabIos || !tabAnd) return;
+  tabIos.setAttribute("aria-selected", ios ? "true" : "false");
+  tabAnd.setAttribute("aria-selected", ios ? "false" : "true");
+  if (panelIos) panelIos.hidden = !ios;
+  if (panelAnd) panelAnd.hidden = ios;
+  const hide = document.getElementById(ios ? "a2hsVideoAndroid" : "a2hsVideoIos");
+  if (hide) hide.pause();
+}
+function setA2hsOpen(open) {
+  const body = document.getElementById("a2hsBody");
+  const toggle = document.getElementById("a2hsToggle");
+  const wrap = document.getElementById("installMenuItem");
+  if (!body) return;
+  body.hidden = !open;
+  if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  if (wrap) wrap.classList.toggle("is-open", open);
+  if (open) {
+    showA2hsPlatform(a2hsDefaultPlatform());
+    body.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  } else {
+    pauseA2hsVideos();
+  }
+}
+function toggleA2hsSection(event) {
+  if (event) event.stopPropagation();
+  if (isStandalone()) { toast("Foodie is already on your Home Screen."); return; }
+  const body = document.getElementById("a2hsBody");
+  if (!body) return;
+  setA2hsOpen(body.hidden);
+}
+function openA2hsInMenu() {
+  const overlay = document.getElementById("menuOverlay");
+  if (overlay) overlay.classList.add("open");
+  setA2hsOpen(true);
+}
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; maybeShowInstallBar(); });
 window.addEventListener("appinstalled", () => { deferredInstall = null; document.getElementById("installBar").hidden = true; toast("Foodie added to your Home Screen. 🎉"); });
 async function installApp() {
@@ -291,14 +340,7 @@ async function installApp() {
     try { await deferredInstall.userChoice; } catch (e) {}
     deferredInstall = null; document.getElementById("installBar").hidden = true; return;
   }
-  if (isIOS()) {
-    document.getElementById("iosSteps").innerHTML =
-      "<li>Tap the <strong>Share</strong> button (the square with an arrow, at the bottom of Safari; at the top on iPad).</li>" +
-      "<li>Scroll and tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>. Foodie now opens like an app.</li>";
-    document.getElementById("iosOverlay").classList.add("open"); return;
-  }
-  document.getElementById("iosSteps").innerHTML = "<li>Open Foodie in <strong>Chrome</strong> (Android or computer) or <strong>Safari</strong> (iPhone/iPad).</li><li>Use the browser menu and choose <strong>Install app</strong> or <strong>Add to Home Screen</strong>.</li>";
-  document.getElementById("iosOverlay").classList.add("open");
+  openA2hsInMenu();
 }
 function closeIos() { document.getElementById("iosOverlay").classList.remove("open"); }
 function dismissInstallBar() { document.getElementById("installBar").hidden = true; try { localStorage.setItem("foodie:a2hs-dismissed", String(Date.now())); } catch (e) {} }
@@ -312,6 +354,11 @@ function maybeShowInstallBar() {
 
 document.addEventListener("DOMContentLoaded", function startMembers() {
   if (isStandalone()) { const m = document.getElementById("installMenuItem"); if (m) m.style.display = "none"; }
+  showA2hsPlatform(a2hsDefaultPlatform());
+  const menu = document.getElementById("menuOverlay");
+  if (menu) {
+    new MutationObserver(() => { if (!menu.classList.contains("open")) pauseA2hsVideos(); }).observe(menu, { attributes: true, attributeFilter: ["class"] });
+  }
   const results = document.getElementById("results");
   if (results) new MutationObserver(() => maybeShowInstallBar()).observe(results, { childList: true });
   handleReturnParams().then((reloading) => {
