@@ -1,0 +1,295 @@
+// Foodie memberships (browser side). Everything members-only comes from the Worker API after the server
+// has checked the visitor's membership; nothing members-only ships in this file or in index.html.
+// FOODIE_API_BASE: null = no Worker yet; "" = same-origin (/api/* on this site); "https://..." = another origin.
+const API_ON = typeof FOODIE_API_BASE !== "undefined" && FOODIE_API_BASE !== null && FOODIE_API_BASE !== false;
+const FOODIE_API = API_ON ? String(FOODIE_API_BASE).replace(/\/$/, "") : "";
+const CHECKOUT_ON = typeof CHECKOUT_ENABLED !== "undefined" && CHECKOUT_ENABLED === true;
+
+const MEMBER = { loaded: false, signedIn: false, active: false, plan: null, renews: null, cancelAtPeriodEnd: false, email: null };
+let MEMBER_DATA = null;     // { kidsDeals, kidsOverpassNames, kidsNominatimQueries, specials, daily }
+let KIDS_DEALS = [];        // compiled from MEMBER_DATA for members only
+let MEMBER_SPECIALS = {};   // restaurant id -> text (members only)
+
+const FEATURES = {
+  gas: { title: "⛽ Gas Finder Near You", blurb: "See gas stations near you, plus the regional average price, so you know what to expect before you drive." },
+  specials: { title: "🎉 Daily Specials", blurb: "Specials from nearby spots, refreshed every day." },
+  kids: { title: "👶 Kids Deals & Eat-Free Days", blurb: "Kids-eat-free nights, kids discounts and specials, right on the restaurant cards." },
+  boost: { title: "⚡ Need a Boost?", blurb: "Coffee, health and juice spots, energy shops and bars near you, ranked by real ratings with suspicious reviews filtered out." },
+  catering: { title: "🍱 Catering early access", blurb: "Members get early access to Catering the moment it opens." },
+  plans: { title: "💎 Foodie Membership", blurb: "Gas Finder, Daily Specials, Kids Deals, Need a Boost? and Catering early access." },
+};
+
+function toast(msg, ms = 4200) {
+  const t = document.getElementById("toast");
+  if (!t) return;
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+async function api(path, opts = {}) {
+  if (!API_ON) return { ok: false, status: 0, data: null, offline: true };
+  try {
+    const res = await fetch(FOODIE_API + path, {
+      method: opts.method || "GET",
+      credentials: "include",
+      headers: opts.body ? { "Content-Type": "application/json" } : {},
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    return { ok: res.ok, status: res.status, data };
+  } catch (e) { return { ok: false, status: 0, data: null }; }
+}
+
+// ——— locked rows, join popup ———
+function lockedRow() {
+  return `<div class="info-row locked-row" onclick="openJoin('kids')">🔒 <strong>Kids deals &amp; daily specials</strong> <span class="muted">· members only · tap to join</span></div>`;
+}
+function openFeature(name) {
+  if (name === "kids") {
+    if (!MEMBER.active) return openJoin("kids");
+    showView("foodie");
+    if (kidsMode === "off") toggleKidsSpecials();
+    return;
+  }
+  if (!MEMBER.active) return openJoin(name);
+  showView(name);
+}
+function openJoin(feature) {
+  const f = FEATURES[feature] || FEATURES.plans;
+  document.getElementById("joinTitle").textContent = f.title + " is for members";
+  document.getElementById("joinBlurb").textContent = f.blurb;
+  document.getElementById("joinMsg").textContent = "";
+  document.getElementById("joinModal").classList.add("open");
+}
+function closeJoin() { document.getElementById("joinModal").classList.remove("open"); }
+
+async function startCheckout(plan) {
+  const msgEl = document.getElementById("joinMsg");
+  const say = (m) => { if (msgEl) msgEl.textContent = m; toast(m); };
+  if (!API_ON || !CHECKOUT_ON) return say("Memberships are opening soon. Check back shortly!");
+  const r = await api("/api/checkout", { method: "POST", body: { plan } });
+  if (r.ok && r.data && r.data.url) { window.location.href = r.data.url; return; }
+  if (r.status === 409) { say("You already have an active membership."); return; }
+  if (r.status === 429) { say("Too many tries. Please wait a minute and try again."); return; }
+  say("Couldn’t start checkout right now. Please try again.");
+}
+
+// ——— plans + account views ———
+function planCardsHTML() {
+  return `
+    <div class="plan-grid">
+      <div class="plan-card">
+        <div class="plan-name">Monthly</div>
+        <div class="plan-price">$4<span>/month</span></div>
+        <div class="plan-sub">Cheaper than a cup of Starbucks!</div>
+        <ul><li>Full access to every members feature</li><li>Early access to Catering</li><li>Cancel anytime</li></ul>
+        <button class="plan-btn" type="button" onclick="startCheckout('monthly')">Join monthly</button>
+      </div>
+      <div class="plan-card best">
+        <div class="plan-ribbon">Best value</div>
+        <div class="plan-name">Yearly</div>
+        <div class="plan-price">$30<span>/year</span></div>
+        <div class="plan-sub">$30 a year saves you $18!</div>
+        <ul><li>Full access for 12 months from your purchase date</li><li>Early access to Catering</li><li>Manage or cancel anytime</li></ul>
+        <button class="plan-btn best" type="button" onclick="startCheckout('yearly')">Join yearly</button>
+      </div>
+    </div>`;
+}
+function renderPlans() {
+  const box = document.getElementById("plansBox");
+  const perks = [
+    ["⛽", "Gas Finder Near You", "Stations near you plus the regional average gas price."],
+    ["🎉", "Daily Specials", "Fresh specials from nearby spots, refreshed daily."],
+    ["👶", "Kids deals &amp; eat-free days", "On every restaurant card, with sources."],
+    ["⚡", "Need a Boost?", "Coffee, juice &amp; health, energy shops and bars, rated honestly."],
+    ["🍱", "Catering early access", "Be first in line when Catering opens."],
+  ];
+  const free = `<div class="free-box"><strong>Always free:</strong> restaurant search anywhere in the US (ZIP bar and Go), rankings, map, What’s New.</div>`;
+  if (MEMBER.active) {
+    box.innerHTML = `<div class="plans-hero"><h2>You’re a Foodie member 🎉</h2><p>Thanks for supporting Foodie. All members features are unlocked.</p></div>` +
+      `<div class="perk-list">${perks.map(p => `<div class="perk"><span>${p[0]}</span><div><strong>${p[1]}</strong><div class="muted">${p[2]}</div></div></div>`).join("")}</div>` +
+      `<div class="plan-actions"><button class="plan-btn" type="button" onclick="showView('account')">My account</button></div>`;
+    return;
+  }
+  box.innerHTML = `<div class="plans-hero"><h2>Foodie Members</h2><p>Join for only $4 a month! Cheaper than a cup of Starbucks!</p></div>` +
+    `<div class="perk-list">${perks.map(p => `<div class="perk"><span>${p[0]}</span><div><strong>${p[1]}</strong><div class="muted">${p[2]}</div></div></div>`).join("")}</div>` +
+    planCardsHTML() + free +
+    `<p class="fineprint">Kids-eat-free nights and daily specials can add up, so many members could earn their membership back quickly. Savings vary by place and day. Secure checkout by Stripe; Foodie never sees your card.</p>`;
+}
+
+function fmtDate(iso) { try { return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); } catch (e) { return ""; } }
+function renderAccount() {
+  const box = document.getElementById("accountBox");
+  if (!API_ON) { box.innerHTML = `<div class="empty">Member accounts are opening soon.</div>`; return; }
+  if (!MEMBER.loaded) { box.innerHTML = `<div class="empty">Loading…</div>`; return; }
+  if (MEMBER.active) {
+    const plan = MEMBER.plan === "yearly" ? "Yearly ($30/year)" : MEMBER.plan === "monthly" ? "Monthly ($4/month)" : "Member";
+    const when = MEMBER.renews ? (MEMBER.cancelAtPeriodEnd ? `Access until ${fmtDate(MEMBER.renews)} (set to cancel)` : `Renews ${fmtDate(MEMBER.renews)}`) : "";
+    box.innerHTML = `<div class="account-card"><div class="plans-hero"><h2>Foodie member 💎</h2></div>
+      <div class="info-row"><strong>Plan:</strong> ${escHtml(plan)}</div>
+      ${when ? `<div class="info-row">${escHtml(when)}</div>` : ""}
+      <div class="info-row muted">${escHtml(MEMBER.email || "")}</div>
+      <button class="plan-btn" type="button" onclick="openPortal()">Manage membership</button>
+      <button class="plan-btn ghost" type="button" onclick="signOut()">Sign out</button>
+      <p class="fineprint">Manage opens Stripe’s secure page to update your card, see invoices, or cancel.</p></div>`;
+    return;
+  }
+  if (MEMBER.signedIn) {
+    box.innerHTML = `<div class="account-card"><div class="info-row">Signed in as ${escHtml(MEMBER.email || "")}. No active membership on this email.</div>${planCardsHTML()}
+      <button class="plan-btn ghost" type="button" onclick="signOut()">Sign out</button></div>`;
+    return;
+  }
+  box.innerHTML = `<div class="account-card"><div class="plans-hero"><h2>Member sign-in</h2><p>Already a member? Enter the email you joined with and we’ll email you a one-time sign-in link.</p></div>
+    <input class="zip-input acct-input" id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" />
+    <button class="plan-btn" type="button" onclick="requestLogin()">Email me a sign-in link</button>
+    <div class="join-msg" id="loginMsg" role="status"></div>
+    <p class="fineprint">Just joined? You’re signed in automatically on the device you paid from.</p>
+    <p class="fineprint">Not a member yet? <a href="#" onclick="showView('plans'); return false;">See membership plans</a></p></div>`;
+}
+async function requestLogin() {
+  const email = (document.getElementById("loginEmail").value || "").trim();
+  const msg = document.getElementById("loginMsg");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = "Enter a valid email."; return; }
+  const r = await api("/api/login", { method: "POST", body: { email } });
+  if (r.ok) msg.textContent = (r.data && r.data.message) || "If that email has a membership, a link is on its way.";
+  else if (r.status === 429) msg.textContent = "Too many tries. Please wait a few minutes.";
+  else if (r.status === 503) msg.textContent = "Email sign-in isn’t available yet. If you just paid, use the same device you paid from.";
+  else msg.textContent = "Couldn’t send the link right now. Please try again.";
+  if (r.data && r.data.devLink) msg.innerHTML += ` <br><a href="${escHtml(r.data.devLink)}">Test environment: tap to sign in</a>`;
+}
+async function openPortal() {
+  const r = await api("/api/portal", { method: "POST", body: {} });
+  if (r.ok && r.data && r.data.url) window.location.href = r.data.url;
+  else toast("Couldn’t open the membership page. Please try again.");
+}
+async function signOut() { await api("/api/logout", { method: "POST", body: {} }); location.href = location.pathname; }
+
+function renderCateringEarly() {
+  const box = document.getElementById("cateringEarly");
+  if (!box) return;
+  box.innerHTML = MEMBER.active
+    ? `<div class="early-card ok">✅ <strong>You have early access.</strong> Members get in first when Catering opens. We’ll show it here the moment it’s live.</div>`
+    : `<div class="early-card" onclick="openJoin('catering')">🔒 <strong>Members get early access to Catering.</strong> Tap to join.</div>`;
+}
+
+// ——— member data compile ———
+function compileMemberData(d) {
+  MEMBER_DATA = d;
+  KIDS_DEALS = (d.kidsDeals || []).map((k) => { try { return { re: new RegExp(k.pattern, k.flags || "i"), days: k.days, text: k.text, src: k.src }; } catch (e) { return null; } }).filter(Boolean);
+  MEMBER_SPECIALS = {};
+  for (const s of d.specials || []) MEMBER_SPECIALS[s.id] = s.text;
+}
+function memberSpecialFor(r) { return (r && r.id != null && MEMBER_SPECIALS[r.id]) || ""; }
+function memberKidsNames() { return (MEMBER_DATA && MEMBER_DATA.kidsOverpassNames) || "$^"; }
+function memberKidsQueries() { return (MEMBER_DATA && MEMBER_DATA.kidsNominatimQueries) || []; }
+
+function renderMemberSpecials() {
+  const dayName = dayNames[new Date().getDay()];
+  document.getElementById("specialsDayNote").innerHTML = `<span class="day-badge">${dayName}</span> Daily specials <span class="member-pill">Members</span>`;
+  const box = document.getElementById("specialsResults");
+  if (!MEMBER.active || !MEMBER_DATA) { box.innerHTML = `<div class="empty">Daily Specials is for members.</div>`; return; }
+  const origin = userPos || null;
+  const cards = [];
+  const daily = MEMBER_DATA.daily || {};
+  const dailyItems = (daily.fresh ? daily.items : []).map((it) => ({ ...it, dist: origin && it.lat != null ? milesBetween(origin.lat, origin.lng, it.lat, it.lng) : null }))
+    .filter((it) => it.dist == null || it.dist <= 25);
+  for (const it of dailyItems) {
+    cards.push(`<div class="result-card"><div class="card-top"><div class="rank">🎉</div><div class="name-block"><div class="name">${escHtml(it.name)}</div><div class="meta">Today${it.dist != null ? " · " + it.dist.toFixed(1) + " mi" : ""}</div></div></div>
+      <div class="info-row">🎉 <strong>${escHtml(it.text)}</strong>${it.src ? ` <a href="${escHtml(it.src)}" target="_blank" rel="noopener">source</a>` : ""}</div></div>`);
+  }
+  const local = origin && milesBetween(origin.lat, origin.lng, FALLBACK.lat, FALLBACK.lng) <= 25;
+  const regular = local ? restaurants.map((r) => ({ r, dist: milesBetween(origin.lat, origin.lng, r.lat, r.lng), text: memberSpecialFor(r) }))
+    .filter((x) => x.text && x.dist <= 15).sort((a, b) => a.dist - b.dist).slice(0, 10) : [];
+  const head = `<div class="specials-note">${daily.fresh ? "Today’s verified specials" : "No new daily specials posted yet today"}${daily.date && !daily.fresh ? " (last update " + escHtml(daily.date) + ")" : ""}</div>`;
+  const reg = regular.length ? `<div class="specials-note">Regular specials at nearby spots (Brandon / Valrico list)</div>` + regular.map((x, i) => `
+    <div class="result-card"><div class="card-top"><div class="rank">${i + 1}</div><div class="name-block"><div class="name">${escHtml(x.r.name)}</div><div class="meta">${escHtml(x.r.cat.join(" · "))} · ${x.dist.toFixed(1)} mi</div></div></div>
+    <div class="info-row">🎉 <strong>${escHtml(x.text)}</strong></div>
+    <button class="map-btn" onclick="showOnMap(${x.r.lat}, ${x.r.lng}, '${jsStr(x.r.name)}', '${jsStr(enrichUsAddress(x.r.address || ""))}')">📍 Show on map</button></div>`).join("") : "";
+  if (!cards.length && !reg) {
+    box.innerHTML = head + `<div class="empty">No specials on file near ${escHtml(locLabel || "this location")} yet.<br>We only show specials we have actually verified, and we’re adding more areas. Never made up.</div>`;
+    return;
+  }
+  box.innerHTML = head + cards.join("") + reg;
+}
+
+// ——— state load ———
+async function refreshMember() {
+  if (!API_ON) { MEMBER.loaded = true; applyMemberUI(); return; }
+  const me = await api("/api/me");
+  if (me.ok && me.data) Object.assign(MEMBER, { signedIn: !!me.data.signedIn, active: !!me.data.active, email: me.data.email || null, plan: me.data.plan || null, renews: me.data.renews || null, cancelAtPeriodEnd: !!me.data.cancelAtPeriodEnd });
+  if (MEMBER.active) {
+    const d = await api("/api/member-data");
+    if (d.ok && d.data) compileMemberData(d.data); else MEMBER.active = false;
+  }
+  MEMBER.loaded = true;
+  applyMemberUI();
+}
+function applyMemberUI() {
+  document.body.classList.toggle("is-member", !!MEMBER.active);
+  renderCateringEarly();
+  const act = document.querySelector(".view-section.active");
+  if (act && act.id === "view-account") renderAccount();
+  if (act && act.id === "view-plans") renderPlans();
+}
+
+// ——— return trips from Stripe / email links ———
+async function handleReturnParams() {
+  const q = new URLSearchParams(location.search);
+  const clean = () => history.replaceState(null, "", location.pathname);
+  if (q.get("checkout") === "success" && q.get("session_id")) {
+    const id = q.get("session_id"); clean();
+    toast("Finishing your membership…", 8000);
+    const r = await api("/api/claim", { method: "POST", body: { session_id: id } });
+    if (r.ok) { sessionStorage.setItem("foodie:welcome", "1"); location.reload(); return true; }
+    toast("Payment received. If features don’t unlock in a minute, sign in from My Account.", 9000);
+  } else if (q.get("checkout") === "cancel") { clean(); toast("Checkout canceled. No charge was made."); }
+  else if (q.get("login")) {
+    const token = q.get("login"); clean();
+    const r = await api("/api/login/verify", { method: "POST", body: { token } });
+    if (r.ok) { sessionStorage.setItem("foodie:welcome", "1"); location.reload(); return true; }
+    toast("That sign-in link expired or was already used. Request a new one from My Account.", 7000);
+  } else if (q.get("account")) { clean(); showView("account"); }
+  return false;
+}
+
+// ——— Add to Home Screen ———
+let deferredInstall = null;
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; maybeShowInstallBar(); });
+window.addEventListener("appinstalled", () => { deferredInstall = null; document.getElementById("installBar").hidden = true; toast("Foodie added to your Home Screen. 🎉"); });
+async function installApp() {
+  if (isStandalone()) { toast("Foodie is already on your Home Screen."); return; }
+  if (deferredInstall) {
+    deferredInstall.prompt();
+    try { await deferredInstall.userChoice; } catch (e) {}
+    deferredInstall = null; document.getElementById("installBar").hidden = true; return;
+  }
+  if (isIOS()) {
+    document.getElementById("iosSteps").innerHTML =
+      "<li>Tap the <strong>Share</strong> button (the square with an arrow, at the bottom of Safari; at the top on iPad).</li>" +
+      "<li>Scroll and tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>. Foodie now opens like an app.</li>";
+    document.getElementById("iosOverlay").classList.add("open"); return;
+  }
+  document.getElementById("iosSteps").innerHTML = "<li>Open Foodie in <strong>Chrome</strong> (Android or computer) or <strong>Safari</strong> (iPhone/iPad).</li><li>Use the browser menu and choose <strong>Install app</strong> or <strong>Add to Home Screen</strong>.</li>";
+  document.getElementById("iosOverlay").classList.add("open");
+}
+function closeIos() { document.getElementById("iosOverlay").classList.remove("open"); }
+function dismissInstallBar() { document.getElementById("installBar").hidden = true; try { localStorage.setItem("foodie:a2hs-dismissed", String(Date.now())); } catch (e) {} }
+function maybeShowInstallBar() {
+  if (isStandalone()) return;
+  try { if (localStorage.getItem("foodie:a2hs-dismissed")) return; } catch (e) {}
+  if (!deferredInstall && !isIOS()) return;
+  if (!document.querySelector("#results .result-card")) return; // offer after the first search shows results
+  document.getElementById("installBar").hidden = false;
+}
+
+document.addEventListener("DOMContentLoaded", function startMembers() {
+  if (isStandalone()) { const m = document.getElementById("installMenuItem"); if (m) m.style.display = "none"; }
+  const results = document.getElementById("results");
+  if (results) new MutationObserver(() => maybeShowInstallBar()).observe(results, { childList: true });
+  handleReturnParams().then((reloading) => {
+    if (reloading) return;
+    refreshMember().then(() => { if (sessionStorage.getItem("foodie:welcome")) { sessionStorage.removeItem("foodie:welcome"); if (MEMBER.active) { toast("Welcome, member! 🎉 Everything is unlocked."); } } });
+  });
+});

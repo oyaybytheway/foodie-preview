@@ -8,7 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="members.css" />
   <title>Foodie</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <style>
@@ -519,10 +520,15 @@
       <div class="menu-title">Menu</div>
       <button class="menu-item" onclick="showView('foodie'); toggleMenu()">🍽 Restaurant Rankings</button>
       <button class="menu-item" onclick="showTalkOfTheTown(); toggleMenu()">⭐ Talk of the Town</button>
-      <button class="menu-item" onclick="showView('gas'); toggleMenu()">⛽ Gas Prices</button>
-      <button class="menu-item" onclick="showView('specials'); toggleMenu()">🎉 Today’s Specials</button>
+      <button class="menu-item locked" onclick="openFeature('gas'); toggleMenu()">⛽ Gas Finder Near You<span class="lock" title="Members only">🔒</span></button>
+      <button class="menu-item locked" onclick="openFeature('specials'); toggleMenu()">🎉 Daily Specials<span class="lock" title="Members only">🔒</span></button>
+      <button class="menu-item locked" onclick="openFeature('kids'); toggleMenu()">👶 Kids Deals &amp; Eat-Free Days<span class="lock" title="Members only">🔒</span></button>
+      <button class="menu-item locked" onclick="openFeature('boost'); toggleMenu()">⚡ Need a Boost?<span class="lock" title="Members only">🔒</span></button>
       <button class="menu-item" onclick="showView('new'); toggleMenu()">✨ What’s New</button>
-      <button class="menu-item" onclick="showView('catering'); toggleMenu()">🍱 Catering Near You</button>
+      <button class="menu-item" onclick="showView('catering'); toggleMenu()">🍱 Catering Near You<span class="lock" title="Early access for members">🔒</span></button>
+      <button class="menu-item" onclick="showView('plans'); toggleMenu()">💎 Membership</button>
+      <button class="menu-item" onclick="showView('account'); toggleMenu()">👤 My Account</button>
+      <button class="menu-item" id="installMenuItem" onclick="installApp(); toggleMenu()">📲 Add to Home Screen</button>
       <button class="menu-item" onclick="showView('foodie'); toggleMenu(); document.getElementById('zipInput').focus()">📍 Enter ZIP Code</button>
       <button class="menu-item" onclick="toggleMenu()" style="margin-top:20px;background:#eee;">Close</button>
     </div>
@@ -608,15 +614,29 @@ Each card has a <strong>Show on map</strong> button.<br><br>
   </div><!-- end view-foodie -->
 
   <div id="view-gas" class="view-section">
-    <div class="gas-note">Prices are approximate / last reported. Always verify at the pump or on GasBuddy. Sorted by cheapest for selected grade + distance.</div>
-    <div class="fuel-chips" id="fuelChips">
-      <button class="fuel-chip active" data-fuel="regular">Regular</button>
-      <button class="fuel-chip" data-fuel="mid">Mid-grade</button>
-      <button class="fuel-chip" data-fuel="premium">Premium</button>
-      <button class="fuel-chip" data-fuel="diesel">Diesel</button>
+    <div class="specials-note">⛽ Gas Finder Near You <span class="member-pill">Members</span></div>
+    <div class="scour-wrap"><button class="scour-btn" onclick="loadGas()">Find gas stations near me</button></div>
+    <div id="gasAverage"></div>
+    <div class="results" id="gasResults"><div class="empty">Tap the button to see gas stations near your ZIP or location.</div></div>
+  </div>
+
+  <div id="view-boost" class="view-section">
+    <div class="specials-note">⚡ Need a Boost? <span class="member-pill">Members</span> · coffee, juice &amp; health, energy shops, bars</div>
+    <div class="fuel-chips" id="boostChips">
+      <button class="fuel-chip active" data-cat="coffee">☕ Coffee</button>
+      <button class="fuel-chip" data-cat="juice">🥤 Health &amp; juice</button>
+      <button class="fuel-chip" data-cat="energy">⚡ Energy &amp; supplements</button>
+      <button class="fuel-chip" data-cat="bars">🍸 Bars</button>
     </div>
-    <div class="scour-wrap"><button class="scour-btn" onclick="rankGas()">Find Cheapest Gas</button></div>
-    <div class="results" id="gasResults"><div class="empty">Select a fuel type then tap Find Cheapest Gas.</div></div>
+    <div class="results" id="boostResults"><div class="empty">Pick a type, then it loads spots near you.</div></div>
+  </div>
+
+  <div id="view-plans" class="view-section">
+    <div id="plansBox"></div>
+  </div>
+
+  <div id="view-account" class="view-section">
+    <div id="accountBox"></div>
   </div>
 
   <div id="view-new" class="view-section">
@@ -630,6 +650,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       <div class="catering-title">Coming soon...</div>
       <div class="catering-sub">Catering Near You · order trays and party platters from local spots</div>
     </div>
+    <div class="early-access" id="cateringEarly"></div>
   </div>
 
   <div id="view-specials" class="view-section">
@@ -653,11 +674,45 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     </div>
   </div>
 
+  <div class="join-modal" id="joinModal" role="dialog" aria-modal="true" aria-labelledby="joinTitle" onclick="if(event.target===this) closeJoin()">
+    <div class="join-card">
+      <button class="join-close" type="button" onclick="closeJoin()" aria-label="Close">×</button>
+      <div class="join-lock">🔒</div>
+      <div class="join-feature" id="joinTitle">Members only</div>
+      <p class="join-blurb" id="joinBlurb"></p>
+      <p class="join-headline">Join for only $4 a month! Cheaper than a cup of Starbucks!</p>
+      <p class="join-headline alt">$30 a year saves you $18!</p>
+      <button class="plan-btn" type="button" onclick="startCheckout('monthly')">Join monthly · $4/mo</button>
+      <button class="plan-btn best" type="button" onclick="startCheckout('yearly')">Join yearly · $30/yr</button>
+      <div class="join-msg" id="joinMsg" role="status"></div>
+      <p class="join-save">Kids-eat-free nights and daily specials can add up fast, so members could earn their membership back in a week. Savings vary by place and day.</p>
+      <button class="join-link" type="button" onclick="closeJoin(); showView('account')">Already a member? Sign in</button>
+    </div>
+  </div>
+
+  <div class="ios-overlay" id="iosOverlay" role="dialog" aria-modal="true" aria-labelledby="iosTitle" onclick="if(event.target===this) closeIos()">
+    <div class="join-card">
+      <button class="join-close" type="button" onclick="closeIos()" aria-label="Close">×</button>
+      <div class="join-feature" id="iosTitle">Add Foodie to your Home Screen</div>
+      <ol class="ios-steps" id="iosSteps"></ol>
+      <button class="plan-btn" type="button" onclick="closeIos()">Got it</button>
+    </div>
+  </div>
+
+  <div class="install-bar" id="installBar" hidden>
+    <span>📲 Add Foodie to your Home Screen to use it like an app</span>
+    <button type="button" onclick="installApp()">Add</button>
+    <button type="button" class="x" onclick="dismissInstallBar()" aria-label="Dismiss">×</button>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
   <div class="footer-note">Foodie · Nationwide (USA) · Nearby places within selected radius · Map on demand · Currently operating only · Updated Aug 10, 2026</div>
 
   <script src="./config.js"></script>
   <script src="./closed-places.js"></script>
   <script src="./whats-new.js"></script>
+  <script src="./members.js"></script>
+  <script src="./boost.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script>
     // ——— Brandon / Valrico center (Gas/Specials local pages only; never a search default) ———
@@ -667,7 +722,8 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     let selectedCat = "all";
     let kidsMode = "off";      // "any" while the 👶 Kids specials button is on
     let appliedZip = null;      // ZIP currently driving userPos (null = device GPS or nothing)
-    let locLabel = "";          // human label of the active search location
+    let locLabel = "";
+    let locState = "";          // 2-letter state when known (ZIP lookups), used for the regional gas average          // human label of the active search location
     let selectedRange = 10; // miles
     let locationTimer = null;
     let outerTimer = null;
@@ -681,81 +737,65 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     // format: "Sit-down", "Counter service", "Takeout-focused", "Fast casual", "Food truck"
     const restaurants = [
       // BBQ
-      { id: 1, name: "Mission BBQ", cat: ["BBQ", "American", "Takeout"], rating: 4.6, sincerity: 87, ownership: "Corporate", format: "Counter service", hours: "Mon–Sat 11–9, Sun 11:30–8", phone: "(813) 830-9618", address: "1504 W Brandon Blvd, Brandon", cost: 16, opened: "2018", busy: 65, delivery: ["DoorDash", "Uber Eats"], alcohol: "None", sportsTV: false, wait: "8–15 min", specials: "Occasional holiday specials", topDish: "Sliced Brisket plate ($15–19)", notes: "Consistently praised for brisket and patriotic vibe. Free soft drinks with meal.", website: "https://mission-bbq.com/locations-and-menu/brandon-fl/", lat: 27.937678, lng: -82.306411 },
-      { id: 2, name: "BubbaQue's BBQ", cat: ["BBQ", "American", "Takeout"], rating: 4.3, sincerity: 84, ownership: "Corporate", format: "Sit-down", hours: "Sun–Thu 11–9:30, Fri–Sat 11–10:30", phone: "(813) 685-1800", address: "957 E Brandon Blvd #5500, Brandon", cost: 15, opened: "2010s", busy: 58, delivery: ["DoorDash", "Uber Eats"], alcohol: "Beer & wine", sportsTV: false, wait: "10–20 min", specials: "Combo dinners & redneck nachos", topDish: "Brisket or pulled pork plate ($13–18)", notes: "Solid local BBQ chain. Casual, family-friendly.", website: "https://bubbaquesbbq.com/brandon/", lat: 27.937639, lng: -82.269158 },
-      { id: 3, name: "Kojak's House of Ribs", cat: ["BBQ", "American"], rating: 4.3, sincerity: 85, ownership: "Family", format: "Sit-down", hours: "Tue–Fri 11–8, Sat–Sun 12–8 (closed Mon)", phone: "(813) 324-8371", address: "1809 S Parsons Ave, Seffner", cost: 18, opened: "1978 (Seffner 2022)", busy: 55, delivery: ["DoorDash"], alcohol: "Beer & wine", sportsTV: false, wait: "12–25 min", specials: "Rib dinners & homemade sides", topDish: "Rib Dinner or spare ribs", notes: "Family-owned since 1978. Moved from South Tampa to Seffner. Slow-smoked ribs and classic sides.", website: "https://kojaksbbq.net", lat: 27.980715, lng: -82.286012 },
+      { id: 1, name: "Mission BBQ", cat: ["BBQ", "American", "Takeout"], rating: 4.6, sincerity: 87, ownership: "Corporate", format: "Counter service", hours: "Mon–Sat 11–9, Sun 11:30–8", phone: "(813) 830-9618", address: "1504 W Brandon Blvd, Brandon", cost: 16, opened: "2018", busy: 65, delivery: ["DoorDash", "Uber Eats"], alcohol: "None", sportsTV: false, wait: "8–15 min", topDish: "Sliced Brisket plate ($15–19)", notes: "Consistently praised for brisket and patriotic vibe. Free soft drinks with meal.", website: "https://mission-bbq.com/locations-and-menu/brandon-fl/", lat: 27.937678, lng: -82.306411 },
+      { id: 2, name: "BubbaQue's BBQ", cat: ["BBQ", "American", "Takeout"], rating: 4.3, sincerity: 84, ownership: "Corporate", format: "Sit-down", hours: "Sun–Thu 11–9:30, Fri–Sat 11–10:30", phone: "(813) 685-1800", address: "957 E Brandon Blvd #5500, Brandon", cost: 15, opened: "2010s", busy: 58, delivery: ["DoorDash", "Uber Eats"], alcohol: "Beer & wine", sportsTV: false, wait: "10–20 min", topDish: "Brisket or pulled pork plate ($13–18)", notes: "Solid local BBQ chain. Casual, family-friendly.", website: "https://bubbaquesbbq.com/brandon/", lat: 27.937639, lng: -82.269158 },
+      { id: 3, name: "Kojak's House of Ribs", cat: ["BBQ", "American"], rating: 4.3, sincerity: 85, ownership: "Family", format: "Sit-down", hours: "Tue–Fri 11–8, Sat–Sun 12–8 (closed Mon)", phone: "(813) 324-8371", address: "1809 S Parsons Ave, Seffner", cost: 18, opened: "1978 (Seffner 2022)", busy: 55, delivery: ["DoorDash"], alcohol: "Beer & wine", sportsTV: false, wait: "12–25 min", topDish: "Rib Dinner or spare ribs", notes: "Family-owned since 1978. Moved from South Tampa to Seffner. Slow-smoked ribs and classic sides.", website: "https://kojaksbbq.net", lat: 27.980715, lng: -82.286012 },
 
       // Steakhouse
-      { id: 4, name: "Jesse's Steak and Seafood", cat: ["Steakhouse", "Seafood"], rating: 4.3, sincerity: 86, ownership: "Family", format: "Sit-down", hours: "Mon–Thu 11–9, Fri–Sun 11–10", phone: "(813) 685-2381", address: "524 W Brandon Blvd, Brandon", cost: 32, opened: "1980", busy: 70, delivery: [], alcohol: "Full bar", sportsTV: true, wait: "15–25 min", specials: "Early bird before 6pm; Sunday prime rib", topDish: "Prime Rib ($28–36)", notes: "Local steakhouse since 1980. Prime rib and seafood get regular praise.", website: "", lat: 27.937811, lng: -82.291873 },
-      { id: 5, name: "Outback Steakhouse", cat: ["Steakhouse", "American"], rating: 4.0, sincerity: 78, ownership: "Corporate", format: "Sit-down", hours: "Sun–Thu 11–10, Fri–Sat 11–11", phone: "(813) 684-6283", address: "2020 W Brandon Blvd #190, Brandon", cost: 28, opened: "1990s", busy: 72, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "15–30 min", specials: "Happy hour; Bloomin' Onion classic", topDish: "Outback Special / Alice Springs Chicken", notes: "Reliable chain steakhouse across from Brandon Mall. Consistent steaks and sides.", website: "https://locations.outback.com/florida/brandon/2020-brandon-boulevard", lat: 27.937820, lng: -82.313511 },
-      { id: 6, name: "LongHorn Steakhouse", cat: ["Steakhouse", "American"], rating: 4.1, sincerity: 79, ownership: "Corporate", format: "Sit-down", hours: "Daily 11–10", phone: "(813) 653-9133", address: "11102 Causeway Blvd, Brandon", cost: 26, opened: "2000s", busy: 68, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "12–25 min", specials: "Lunch specials; patio seating", topDish: "Flo's Filet or Outlaw Ribeye", notes: "Solid chain steaks with signature seasoning. Good for groups and families.", website: "https://www.longhornsteakhouse.com/locations/fl/brandon/brandon/5079", lat: 27.923759, lng: -82.326340 },
-      { id: 7, name: "Stonewood Grill & Tavern", cat: ["Steakhouse", "American", "Seafood"], rating: 4.4, sincerity: 84, ownership: "Corporate", format: "Sit-down", hours: "Mon–Thu 4–9, Fri–Sat 4–9:30, Sun 4–9", phone: "(813) 655-9561", address: "612 E Bloomingdale Ave, Brandon", cost: 35, opened: "2000s", busy: 65, delivery: ["DoorDash"], alcohol: "Full bar", sportsTV: false, wait: "15–30 min (reservations recommended)", specials: "Oak-grilled steaks & seafood", topDish: "Oak-grilled filet or grouper", notes: "Upscale-casual oak-grilled steaks and seafood. Popular for date nights and celebrations.", website: "https://www.stonewoodgrill.com/location/brandon", lat: 27.894001, lng: -82.273749 },
-      { id: 8, name: "Kobé Japanese Steakhouse", cat: ["Steakhouse", "Asian"], rating: 4.2, sincerity: 80, ownership: "Family", format: "Sit-down", hours: "Daily 4–10", phone: "(813) 685-5656", address: "2210 W Brandon Blvd, Brandon", cost: 35, opened: "2000s", busy: 72, delivery: [], alcohol: "Full bar", sportsTV: false, wait: "20–40 min (reservations recommended Fri–Sat)", specials: "Birthday / group hibachi packages", topDish: "Hibachi steak or seafood combo ($28–40)", notes: "Classic hibachi show. Table-side cooking, onion volcano, good for groups and birthdays.", website: "", lat: 27.939433, lng: -82.321769 },
+      { id: 4, name: "Jesse's Steak and Seafood", cat: ["Steakhouse", "Seafood"], rating: 4.3, sincerity: 86, ownership: "Family", format: "Sit-down", hours: "Mon–Thu 11–9, Fri–Sun 11–10", phone: "(813) 685-2381", address: "524 W Brandon Blvd, Brandon", cost: 32, opened: "1980", busy: 70, delivery: [], alcohol: "Full bar", sportsTV: true, wait: "15–25 min", topDish: "Prime Rib ($28–36)", notes: "Local steakhouse since 1980. Prime rib and seafood get regular praise.", website: "", lat: 27.937811, lng: -82.291873 },
+      { id: 5, name: "Outback Steakhouse", cat: ["Steakhouse", "American"], rating: 4.0, sincerity: 78, ownership: "Corporate", format: "Sit-down", hours: "Sun–Thu 11–10, Fri–Sat 11–11", phone: "(813) 684-6283", address: "2020 W Brandon Blvd #190, Brandon", cost: 28, opened: "1990s", busy: 72, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "15–30 min", topDish: "Outback Special / Alice Springs Chicken", notes: "Reliable chain steakhouse across from Brandon Mall. Consistent steaks and sides.", website: "https://locations.outback.com/florida/brandon/2020-brandon-boulevard", lat: 27.937820, lng: -82.313511 },
+      { id: 6, name: "LongHorn Steakhouse", cat: ["Steakhouse", "American"], rating: 4.1, sincerity: 79, ownership: "Corporate", format: "Sit-down", hours: "Daily 11–10", phone: "(813) 653-9133", address: "11102 Causeway Blvd, Brandon", cost: 26, opened: "2000s", busy: 68, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "12–25 min", topDish: "Flo's Filet or Outlaw Ribeye", notes: "Solid chain steaks with signature seasoning. Good for groups and families.", website: "https://www.longhornsteakhouse.com/locations/fl/brandon/brandon/5079", lat: 27.923759, lng: -82.326340 },
+      { id: 7, name: "Stonewood Grill & Tavern", cat: ["Steakhouse", "American", "Seafood"], rating: 4.4, sincerity: 84, ownership: "Corporate", format: "Sit-down", hours: "Mon–Thu 4–9, Fri–Sat 4–9:30, Sun 4–9", phone: "(813) 655-9561", address: "612 E Bloomingdale Ave, Brandon", cost: 35, opened: "2000s", busy: 65, delivery: ["DoorDash"], alcohol: "Full bar", sportsTV: false, wait: "15–30 min (reservations recommended)", topDish: "Oak-grilled filet or grouper", notes: "Upscale-casual oak-grilled steaks and seafood. Popular for date nights and celebrations.", website: "https://www.stonewoodgrill.com/location/brandon", lat: 27.894001, lng: -82.273749 },
+      { id: 8, name: "Kobé Japanese Steakhouse", cat: ["Steakhouse", "Asian"], rating: 4.2, sincerity: 80, ownership: "Family", format: "Sit-down", hours: "Daily 4–10", phone: "(813) 685-5656", address: "2210 W Brandon Blvd, Brandon", cost: 35, opened: "2000s", busy: 72, delivery: [], alcohol: "Full bar", sportsTV: false, wait: "20–40 min (reservations recommended Fri–Sat)", topDish: "Hibachi steak or seafood combo ($28–40)", notes: "Classic hibachi show. Table-side cooking, onion volcano, good for groups and birthdays.", website: "", lat: 27.939433, lng: -82.321769 },
 
       // Seafood
-      { id: 9, name: "Shells Seafood Restaurant", cat: ["Seafood"], rating: 4.4, sincerity: 82, ownership: "Family", format: "Sit-down", hours: "Tue–Thu 4–9, Fri–Sat 4–10, Sun 12–9 (closed Mon)", phone: "(813) 689-4691", address: "115 E Brandon Blvd, Brandon", cost: 22, opened: "1985", busy: 58, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "10–20 min", specials: "Early bird / seafood specials", topDish: "Grouper or Shrimp platter ($16–24)", notes: "Reliable Gulf seafood. Family-owned since 1985. Casual and family-friendly.", website: "https://www.shellsseafood.com/shells-brandon", lat: 27.937661, lng: -82.285506 },
-      { id: 10, name: "Fat Willie's Fish Camp", cat: ["Seafood", "American"], rating: 4.4, sincerity: 86, ownership: "Family", format: "Sit-down", hours: "Thu–Sat 4:30–9, Sun 12:30–7:30 (closed Mon–Wed)", phone: "(813) 571-7630", address: "1912 Main St, Valrico", cost: 22, opened: "1975", busy: 60, delivery: [], alcohol: "Beer & wine", sportsTV: false, wait: "15–25 min", specials: "All-you-can-eat nights (check current)", topDish: "Fried grouper or catfish platter", notes: "Local seafood institution in downtown Valrico since 1975. Family-owned fish-camp style.", website: "https://fatwilliesfishcamp.net", lat: 27.938500, lng: -82.242000 },
-      { id: 11, name: "Bonefish Grill", cat: ["Seafood", "American"], rating: 4.3, sincerity: 80, ownership: "Corporate", format: "Sit-down", hours: "Mon–Thu 11–10, Fri–Sat 11–11, Sun 11–9", phone: "(813) 571-5553", address: "1015 Providence Rd, Brandon", cost: 30, opened: "2000s", busy: 65, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "15–25 min", specials: "Happy hour; Bang Bang Shrimp", topDish: "Bang Bang Shrimp + wood-grilled fish", notes: "Wood-grilled fish and seafood specialties. Upscale-casual.", website: "https://locations.bonefishgrill.com/florida/brandon/1015-providence-road", lat: 27.922817, lng: -82.318417 },
+      { id: 9, name: "Shells Seafood Restaurant", cat: ["Seafood"], rating: 4.4, sincerity: 82, ownership: "Family", format: "Sit-down", hours: "Tue–Thu 4–9, Fri–Sat 4–10, Sun 12–9 (closed Mon)", phone: "(813) 689-4691", address: "115 E Brandon Blvd, Brandon", cost: 22, opened: "1985", busy: 58, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "10–20 min", topDish: "Grouper or Shrimp platter ($16–24)", notes: "Reliable Gulf seafood. Family-owned since 1985. Casual and family-friendly.", website: "https://www.shellsseafood.com/shells-brandon", lat: 27.937661, lng: -82.285506 },
+      { id: 10, name: "Fat Willie's Fish Camp", cat: ["Seafood", "American"], rating: 4.4, sincerity: 86, ownership: "Family", format: "Sit-down", hours: "Thu–Sat 4:30–9, Sun 12:30–7:30 (closed Mon–Wed)", phone: "(813) 571-7630", address: "1912 Main St, Valrico", cost: 22, opened: "1975", busy: 60, delivery: [], alcohol: "Beer & wine", sportsTV: false, wait: "15–25 min", topDish: "Fried grouper or catfish platter", notes: "Local seafood institution in downtown Valrico since 1975. Family-owned fish-camp style.", website: "https://fatwilliesfishcamp.net", lat: 27.938500, lng: -82.242000 },
+      { id: 11, name: "Bonefish Grill", cat: ["Seafood", "American"], rating: 4.3, sincerity: 80, ownership: "Corporate", format: "Sit-down", hours: "Mon–Thu 11–10, Fri–Sat 11–11, Sun 11–9", phone: "(813) 571-5553", address: "1015 Providence Rd, Brandon", cost: 30, opened: "2000s", busy: 65, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "15–25 min", topDish: "Bang Bang Shrimp + wood-grilled fish", notes: "Wood-grilled fish and seafood specialties. Upscale-casual.", website: "https://locations.bonefishgrill.com/florida/brandon/1015-providence-road", lat: 27.922817, lng: -82.318417 },
 
       // Sushi / Asian
-      { id: 12, name: "Sushi Ushi", cat: ["Sushi", "Asian"], rating: 4.8, sincerity: 91, ownership: "Independent", format: "Sit-down", hours: "Tue–Thu 11:30–3 & 4:30–9:30, Fri–Sat until 10:30, Sun 1–9:30 (closed Mon)", phone: "(813) 662-0728", address: "1713 E State Rd 60, Valrico", cost: 22, opened: "2012", busy: 72, delivery: ["Uber Eats", "DoorDash", "Grubhub"], alcohol: "Beer & wine", sportsTV: false, wait: "15–25 min", specials: "Lunch specials Tue–Fri", topDish: "Specialty rolls / Chirashi", notes: "High sincerity. Fresh fish and generous rolls. Quiet dining room.", website: "https://www.sushiushivalrico.com", lat: 27.937910, lng: -82.234337 },
-      { id: 13, name: "Kanji Sushi & Ramen", cat: ["Sushi", "Asian"], rating: 4.8, sincerity: 90, ownership: "Independent", format: "Sit-down", hours: "Mon–Thu 11–3 & 5–10, Fri 11–3 & 5–11, Sat 11–11, Sun 12–10", phone: "(813) 315-8065", address: "910 Providence Rd, Brandon", cost: 24, opened: "2020s", busy: 68, delivery: ["DoorDash", "Uber Eats"], alcohol: "Beer & wine", sportsTV: false, wait: "15–30 min", specials: "Lunch specials (rolls or ramen sets)", topDish: "Tonkotsu Ramen or signature rolls", notes: "Strong recent reviews. Ramen and creative rolls praised. Modern interior. Next door to Liang's.", website: "https://www.kanjirestaurant.com", lat: 27.928360, lng: -82.312417 },
-      { id: 14, name: "Liang's Bistro", cat: ["Asian", "Chinese", "Thai"], rating: 4.8, sincerity: 92, ownership: "Family", format: "Sit-down", hours: "Daily 11–9:45 (Sun until 9:30)", phone: "(813) 653-1111", address: "812 Providence Rd, Brandon", cost: 18, opened: "2010s", busy: 55, delivery: ["Uber Eats", "DoorDash"], alcohol: "Beer & wine", sportsTV: false, wait: "10–20 min", specials: "Lunch specials Mon–Fri", topDish: "General Tso’s, Pad Thai, wok dishes", notes: "High sincerity. Fresh made-to-order Asian in a nicer sit-down setting.", website: "https://www.liangsbistro.com", lat: 27.925703, lng: -82.315444 },
-      { id: 15, name: "Pho Viet", cat: ["Vietnamese", "Asian"], rating: 4.3, sincerity: 86, ownership: "Independent", format: "Sit-down", hours: "Mon–Thu 11–9:30, Fri–Sat 11–10, Sun 11–9", phone: "(813) 643-8888", address: "1202 W Brandon Blvd, Brandon", cost: 15, opened: "2010s", busy: 68, delivery: ["DoorDash", "Uber Eats"], alcohol: "Beer & wine", sportsTV: false, wait: "10–20 min", specials: "Large pho bowls; Northern & Southern styles", topDish: "Pho Dac Biet or Have It Your Way Pho", notes: "Main Brandon Vietnamese spot. Authentic pho, big portions, consistent local favorite.", website: "https://phovietbrandonfl.com", lat: 27.937857, lng: -82.300836 },
-      { id: 16, name: "Ploy Thai", cat: ["Thai", "Asian"], rating: 4.2, sincerity: 84, ownership: "Independent", format: "Sit-down", hours: "Mon–Fri 11:30–3 & 5–9, Sat 12–9 (closed Sun)", phone: "(813) 684-5007", address: "1941 W Brandon Blvd, Brandon", cost: 17, opened: "2000s", busy: 55, delivery: ["Uber Eats", "DoorDash"], alcohol: "Beer & wine", sportsTV: false, wait: "12–20 min", specials: "Lunch specials", topDish: "Pad Thai or Green Curry", notes: "Longtime Brandon Thai. Solid curries and noodle dishes.", website: "https://www.ploythairestaurant.com/", lat: 27.938516, lng: -82.321992 },
-      { id: 17, name: "Yummy House China Bistro", cat: ["Chinese", "Asian"], rating: 4.4, sincerity: 83, ownership: "Independent", format: "Sit-down", hours: "Daily 11–9:30", phone: "See listing", address: "W Brandon Blvd", cost: 16, opened: "2010s", busy: 60, delivery: ["Uber Eats", "DoorDash", "Grubhub"], alcohol: "Beer & wine", sportsTV: false, wait: "10–20 min", specials: "Weekend dim sum; lunch specials", topDish: "General Tso’s or Dim Sum", notes: "Dim sum on weekends and solid classic Chinese. Good for groups.", lat: 27.9370, lng: -82.3050 },
-      { id: 18, name: "Tandoor Indian Cuisine", cat: ["Indian"], rating: 4.5, sincerity: 85, ownership: "Independent", format: "Sit-down", hours: "Sun–Thu 11–2 & 4–9, Fri–Sat 11–2 & 4–9:30", phone: "(813) 654-7300", address: "805 E Brandon Blvd, Brandon", cost: 18, opened: "2000s", busy: 50, delivery: ["Uber Eats", "DoorDash", "Grubhub"], alcohol: "Beer & wine", sportsTV: false, wait: "10–20 min", specials: "Lunch specials; thali", topDish: "Butter Chicken", notes: "Butter chicken and lunch specials popular. Good vegetarian options. Local favorite for 17+ years.", website: "https://tandoorbrandon.com/", lat: 27.937182, lng: -82.273092 },
+      { id: 12, name: "Sushi Ushi", cat: ["Sushi", "Asian"], rating: 4.8, sincerity: 91, ownership: "Independent", format: "Sit-down", hours: "Tue–Thu 11:30–3 & 4:30–9:30, Fri–Sat until 10:30, Sun 1–9:30 (closed Mon)", phone: "(813) 662-0728", address: "1713 E State Rd 60, Valrico", cost: 22, opened: "2012", busy: 72, delivery: ["Uber Eats", "DoorDash", "Grubhub"], alcohol: "Beer & wine", sportsTV: false, wait: "15–25 min", topDish: "Specialty rolls / Chirashi", notes: "High sincerity. Fresh fish and generous rolls. Quiet dining room.", website: "https://www.sushiushivalrico.com", lat: 27.937910, lng: -82.234337 },
+      { id: 13, name: "Kanji Sushi & Ramen", cat: ["Sushi", "Asian"], rating: 4.8, sincerity: 90, ownership: "Independent", format: "Sit-down", hours: "Mon–Thu 11–3 & 5–10, Fri 11–3 & 5–11, Sat 11–11, Sun 12–10", phone: "(813) 315-8065", address: "910 Providence Rd, Brandon", cost: 24, opened: "2020s", busy: 68, delivery: ["DoorDash", "Uber Eats"], alcohol: "Beer & wine", sportsTV: false, wait: "15–30 min", topDish: "Tonkotsu Ramen or signature rolls", notes: "Strong recent reviews. Ramen and creative rolls praised. Modern interior. Next door to Liang's.", website: "https://www.kanjirestaurant.com", lat: 27.928360, lng: -82.312417 },
+      { id: 14, name: "Liang's Bistro", cat: ["Asian", "Chinese", "Thai"], rating: 4.8, sincerity: 92, ownership: "Family", format: "Sit-down", hours: "Daily 11–9:45 (Sun until 9:30)", phone: "(813) 653-1111", address: "812 Providence Rd, Brandon", cost: 18, opened: "2010s", busy: 55, delivery: ["Uber Eats", "DoorDash"], alcohol: "Beer & wine", sportsTV: false, wait: "10–20 min", topDish: "General Tso’s, Pad Thai, wok dishes", notes: "High sincerity. Fresh made-to-order Asian in a nicer sit-down setting.", website: "https://www.liangsbistro.com", lat: 27.925703, lng: -82.315444 },
+      { id: 15, name: "Pho Viet", cat: ["Vietnamese", "Asian"], rating: 4.3, sincerity: 86, ownership: "Independent", format: "Sit-down", hours: "Mon–Thu 11–9:30, Fri–Sat 11–10, Sun 11–9", phone: "(813) 643-8888", address: "1202 W Brandon Blvd, Brandon", cost: 15, opened: "2010s", busy: 68, delivery: ["DoorDash", "Uber Eats"], alcohol: "Beer & wine", sportsTV: false, wait: "10–20 min", topDish: "Pho Dac Biet or Have It Your Way Pho", notes: "Main Brandon Vietnamese spot. Authentic pho, big portions, consistent local favorite.", website: "https://phovietbrandonfl.com", lat: 27.937857, lng: -82.300836 },
+      { id: 16, name: "Ploy Thai", cat: ["Thai", "Asian"], rating: 4.2, sincerity: 84, ownership: "Independent", format: "Sit-down", hours: "Mon–Fri 11:30–3 & 5–9, Sat 12–9 (closed Sun)", phone: "(813) 684-5007", address: "1941 W Brandon Blvd, Brandon", cost: 17, opened: "2000s", busy: 55, delivery: ["Uber Eats", "DoorDash"], alcohol: "Beer & wine", sportsTV: false, wait: "12–20 min", topDish: "Pad Thai or Green Curry", notes: "Longtime Brandon Thai. Solid curries and noodle dishes.", website: "https://www.ploythairestaurant.com/", lat: 27.938516, lng: -82.321992 },
+      { id: 17, name: "Yummy House China Bistro", cat: ["Chinese", "Asian"], rating: 4.4, sincerity: 83, ownership: "Independent", format: "Sit-down", hours: "Daily 11–9:30", phone: "See listing", address: "W Brandon Blvd", cost: 16, opened: "2010s", busy: 60, delivery: ["Uber Eats", "DoorDash", "Grubhub"], alcohol: "Beer & wine", sportsTV: false, wait: "10–20 min", topDish: "General Tso’s or Dim Sum", notes: "Dim sum on weekends and solid classic Chinese. Good for groups.", lat: 27.9370, lng: -82.3050 },
+      { id: 18, name: "Tandoor Indian Cuisine", cat: ["Indian"], rating: 4.5, sincerity: 85, ownership: "Independent", format: "Sit-down", hours: "Sun–Thu 11–2 & 4–9, Fri–Sat 11–2 & 4–9:30", phone: "(813) 654-7300", address: "805 E Brandon Blvd, Brandon", cost: 18, opened: "2000s", busy: 50, delivery: ["Uber Eats", "DoorDash", "Grubhub"], alcohol: "Beer & wine", sportsTV: false, wait: "10–20 min", topDish: "Butter Chicken", notes: "Butter chicken popular. Good vegetarian options. Local favorite for 17+ years.", website: "https://tandoorbrandon.com/", lat: 27.937182, lng: -82.273092 },
 
       // Mexican / Latin
-      { id: 19, name: "Taqueria la Cañada", cat: ["Mexican", "Latin", "Takeout"], rating: 4.8, sincerity: 93, ownership: "Family", format: "Counter service", hours: "Mon–Fri 10–9, Sat 9–9, Sun 9–8", phone: "(813) 438-8756", address: "1500 N Parsons Ave, Brandon", cost: 11, opened: "2010s", busy: 80, delivery: ["Uber Eats", "DoorDash"], alcohol: "None", sportsTV: false, wait: "5–12 min", specials: "Wednesday taco specials; al pastor / birria", topDish: "Al Pastor or Birria tacos", notes: "Highest sincerity Mexican. Street-style tacos, fresh tortillas, authentic.", website: "https://taquerialacanadafl.com", lat: 27.963657, lng: -82.286402 },
-      { id: 20, name: "Sabor a Mexico", cat: ["Mexican", "Latin"], rating: 4.3, sincerity: 83, ownership: "Independent", format: "Sit-down", hours: "Daily 10–10", phone: "See listing", address: " 706 E Brandon Blvd, Brandon", cost: 14, opened: "2010s", busy: 70, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "10–20 min", specials: "Happy hour; margarita specials", topDish: "Street tacos or Mole", notes: "Big menu, solid tacos and mole. Popular with families.", lat: 27.937624, lng: -82.274947 },
-      { id: 21, name: "La Terraza Colombian", cat: ["Latin"], rating: 4.4, sincerity: 86, ownership: "Family", format: "Sit-down", hours: "See listing", phone: "See listing", address: "SR-60 corridor", cost: 20, opened: "2010s", busy: 55, delivery: ["DoorDash"], alcohol: "Beer & wine", sportsTV: false, wait: "12–20 min", specials: "Weekend bandeja specials", topDish: "Bandeja Paisa", notes: "Bandeja paisa and arepas get the love. Hearty portions.", lat: 27.9380, lng: -82.2700 },
-      { id: 22, name: "Los Chapos Tacos", cat: ["Mexican", "Latin", "Takeout"], rating: 4.4, sincerity: 88, ownership: "Independent", format: "Counter service", hours: "See current hours (usually lunch–evening)", phone: "(727) 247-3636", address: "226 Oakfield Dr, Brandon", cost: 12, opened: "2010s", busy: 65, delivery: ["DoorDash", "Uber Eats"], alcohol: "None", sportsTV: false, wait: "8–15 min", specials: "Daily taco specials", topDish: "Carne asada or al pastor tacos", notes: "Authentic street-style tacos. Locals hunt this spot for real flavor.", website: "https://loschapostacos.com/locations", lat: 27.934259, lng: -82.287389 },
+      { id: 19, name: "Taqueria la Cañada", cat: ["Mexican", "Latin", "Takeout"], rating: 4.8, sincerity: 93, ownership: "Family", format: "Counter service", hours: "Mon–Fri 10–9, Sat 9–9, Sun 9–8", phone: "(813) 438-8756", address: "1500 N Parsons Ave, Brandon", cost: 11, opened: "2010s", busy: 80, delivery: ["Uber Eats", "DoorDash"], alcohol: "None", sportsTV: false, wait: "5–12 min", topDish: "Al Pastor or Birria tacos", notes: "Highest sincerity Mexican. Street-style tacos, fresh tortillas, authentic.", website: "https://taquerialacanadafl.com", lat: 27.963657, lng: -82.286402 },
+      { id: 20, name: "Sabor a Mexico", cat: ["Mexican", "Latin"], rating: 4.3, sincerity: 83, ownership: "Independent", format: "Sit-down", hours: "Daily 10–10", phone: "See listing", address: " 706 E Brandon Blvd, Brandon", cost: 14, opened: "2010s", busy: 70, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "10–20 min", topDish: "Street tacos or Mole", notes: "Big menu, solid tacos and mole. Popular with families.", lat: 27.937624, lng: -82.274947 },
+      { id: 21, name: "La Terraza Colombian", cat: ["Latin"], rating: 4.4, sincerity: 86, ownership: "Family", format: "Sit-down", hours: "See listing", phone: "See listing", address: "SR-60 corridor", cost: 20, opened: "2010s", busy: 55, delivery: ["DoorDash"], alcohol: "Beer & wine", sportsTV: false, wait: "12–20 min", topDish: "Bandeja Paisa", notes: "Bandeja paisa and arepas get the love. Hearty portions.", lat: 27.9380, lng: -82.2700 },
+      { id: 22, name: "Los Chapos Tacos", cat: ["Mexican", "Latin", "Takeout"], rating: 4.4, sincerity: 88, ownership: "Independent", format: "Counter service", hours: "See current hours (usually lunch–evening)", phone: "(727) 247-3636", address: "226 Oakfield Dr, Brandon", cost: 12, opened: "2010s", busy: 65, delivery: ["DoorDash", "Uber Eats"], alcohol: "None", sportsTV: false, wait: "8–15 min", topDish: "Carne asada or al pastor tacos", notes: "Authentic street-style tacos. Locals hunt this spot for real flavor.", website: "https://loschapostacos.com/locations", lat: 27.934259, lng: -82.287389 },
 
       // Italian / Pizza
-      { id: 23, name: "Allegria Italiana", cat: ["Italian"], rating: 4.5, sincerity: 90, ownership: "Family", format: "Sit-down", hours: "Tue–Sun 4–9", phone: "(813) 689-0000", address: "518 Oakfield Dr, Brandon", cost: 28, opened: "2010s", busy: 60, delivery: [], alcohol: "Beer & wine", sportsTV: false, wait: "15–25 min", specials: "Tue–Thu pasta specials", topDish: "Lasagna or handmade pasta", notes: "Handmade pasta and lasagna get frequent sincere praise. Quiet, good for date night.", lat: 27.933864, lng: -82.291808 },
-      { id: 24, name: "Carrabba's Italian Grill", cat: ["Italian", "Pizza"], rating: 4.2, sincerity: 78, ownership: "Corporate", format: "Sit-down", hours: "Mon–Thu 11–10, Fri–Sat 11–11, Sun 11–10", phone: "(813) 657-8166", address: "801 Providence Rd, Brandon", cost: 24, opened: "1990s", busy: 70, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "12–22 min", specials: "Happy hour; pasta specials", topDish: "Chicken Bryan", notes: "Reliable Italian chain. Full bar, family-friendly.", website: "https://locations.carrabbas.com/florida/brandon/801-providence-road", lat: 27.925311, lng: -82.314939 },
-      { id: 25, name: "Josephine's Italian Market", cat: ["Italian", "Takeout"], rating: 4.9, sincerity: 94, ownership: "Family", format: "Counter service", hours: "Mon–Sat 9–9, Sun 10–3", phone: "(813) 683-0209", address: "730 W Brandon Blvd, Brandon", cost: 15, opened: "2024", busy: 50, delivery: [], alcohol: "Beer & wine", sportsTV: false, wait: "5–15 min", specials: "Italian sandwiches, pizza, gelato", topDish: "Italian sub or Roman pizza", notes: "Authentic Italian market & deli. High-quality imported products and excellent sandwiches.", website: "https://josephinesitalianmarket.com", lat: 27.937816, lng: -82.294400 },
+      { id: 23, name: "Allegria Italiana", cat: ["Italian"], rating: 4.5, sincerity: 90, ownership: "Family", format: "Sit-down", hours: "Tue–Sun 4–9", phone: "(813) 689-0000", address: "518 Oakfield Dr, Brandon", cost: 28, opened: "2010s", busy: 60, delivery: [], alcohol: "Beer & wine", sportsTV: false, wait: "15–25 min", topDish: "Lasagna or handmade pasta", notes: "Handmade pasta and lasagna get frequent sincere praise. Quiet, good for date night.", lat: 27.933864, lng: -82.291808 },
+      { id: 24, name: "Carrabba's Italian Grill", cat: ["Italian", "Pizza"], rating: 4.2, sincerity: 78, ownership: "Corporate", format: "Sit-down", hours: "Mon–Thu 11–10, Fri–Sat 11–11, Sun 11–10", phone: "(813) 657-8166", address: "801 Providence Rd, Brandon", cost: 24, opened: "1990s", busy: 70, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "12–22 min", topDish: "Chicken Bryan", notes: "Reliable Italian chain. Full bar, family-friendly.", website: "https://locations.carrabbas.com/florida/brandon/801-providence-road", lat: 27.925311, lng: -82.314939 },
+      { id: 25, name: "Josephine's Italian Market", cat: ["Italian", "Takeout"], rating: 4.9, sincerity: 94, ownership: "Family", format: "Counter service", hours: "Mon–Sat 9–9, Sun 10–3", phone: "(813) 683-0209", address: "730 W Brandon Blvd, Brandon", cost: 15, opened: "2024", busy: 50, delivery: [], alcohol: "Beer & wine", sportsTV: false, wait: "5–15 min", topDish: "Italian sub or Roman pizza", notes: "Authentic Italian market & deli. High-quality imported products and excellent sandwiches.", website: "https://josephinesitalianmarket.com", lat: 27.937816, lng: -82.294400 },
 
       // Cajun / American / Burgers / Sports
-      { id: 26, name: "Tibby's New Orleans Kitchen", cat: ["Cajun", "American"], rating: 4.5, sincerity: 88, ownership: "Family", format: "Sit-down", hours: "Mon–Thu 11–9, Fri–Sat 11–10, Sun 10–9", phone: "(813) 315-8443", address: "1721 W Brandon Blvd, Brandon", cost: 26, opened: "2008", busy: 78, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "15–30 min", specials: "Happy hour; Sunday brunch with live music", topDish: "Gumbo or Po'boy", notes: "Family-owned by New Orleans natives. Gumbo and po'boys get raves.", lat: 27.937669, lng: -82.310775 },
-      { id: 27, name: "The Stein & Vine", cat: ["American", "Burgers", "Sports Bar"], rating: 4.7, sincerity: 89, ownership: "Independent", format: "Sit-down", hours: "Sun–Tue 12–9, Wed–Thu 12–10, Fri–Sat 12–11", phone: "(813) 655-4786", address: "827 W Bloomingdale Ave, Brandon", cost: 18, opened: "2012", busy: 75, delivery: ["DoorDash"], alcohol: "Full bar", sportsTV: true, wait: "10–25 min", specials: "Daily chef specials; craft beer & wine", topDish: "Burgers or seasonal specials", notes: "Neighborhood favorite for creative American food and craft beer. High sincerity.", lat: 27.892789, lng: -82.295212 },
-      { id: 28, name: "The Landing Bar & Grill", cat: ["American", "Seafood", "Sports Bar", "Burgers"], rating: 4.2, sincerity: 80, ownership: "Independent", format: "Sit-down", hours: "Mon–Tue 3pm–12am, Wed–Sun 11am–12am", phone: "(813) 653-0002", address: "4351 Lynx Paw Trail, Valrico", cost: 18, opened: "2010s", busy: 75, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "10–20 min", specials: "Happy hour; wing specials on game days", topDish: "Wings, burgers, or pizza", notes: "Neighborhood bar & grill with Buffalo NY influence. Lots of TVs, outdoor patio.", website: "https://lovethelanding.com", lat: 27.920000, lng: -82.250000 },
-      { id: 29, name: "Ford's Garage Brandon", cat: ["Burgers", "American", "Sports Bar"], rating: 4.1, sincerity: 76, ownership: "Corporate", format: "Sit-down", hours: "Sun–Thu 11–10, Fri–Sat 11–11", phone: "(813) 661-3673", address: "11105 Causeway Blvd, Brandon", cost: 18, opened: "2010s", busy: 80, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "15–30 min", specials: "Happy hour Mon–Fri 2–6; burger & beer specials", topDish: "Signature burgers", notes: "Car-themed burger joint. Big burgers, shakes, lots of TVs. Loud when busy.", website: "https://fordsgarageusa.com/locations/brandon/", lat: 27.922575, lng: -82.326351 },
+      { id: 26, name: "Tibby's New Orleans Kitchen", cat: ["Cajun", "American"], rating: 4.5, sincerity: 88, ownership: "Family", format: "Sit-down", hours: "Mon–Thu 11–9, Fri–Sat 11–10, Sun 10–9", phone: "(813) 315-8443", address: "1721 W Brandon Blvd, Brandon", cost: 26, opened: "2008", busy: 78, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "15–30 min", topDish: "Gumbo or Po'boy", notes: "Family-owned by New Orleans natives. Gumbo and po'boys get raves.", lat: 27.937669, lng: -82.310775 },
+      { id: 27, name: "The Stein & Vine", cat: ["American", "Burgers", "Sports Bar"], rating: 4.7, sincerity: 89, ownership: "Independent", format: "Sit-down", hours: "Sun–Tue 12–9, Wed–Thu 12–10, Fri–Sat 12–11", phone: "(813) 655-4786", address: "827 W Bloomingdale Ave, Brandon", cost: 18, opened: "2012", busy: 75, delivery: ["DoorDash"], alcohol: "Full bar", sportsTV: true, wait: "10–25 min", topDish: "Burgers or seasonal specials", notes: "Neighborhood favorite for creative American food and craft beer. High sincerity.", lat: 27.892789, lng: -82.295212 },
+      { id: 28, name: "The Landing Bar & Grill", cat: ["American", "Seafood", "Sports Bar", "Burgers"], rating: 4.2, sincerity: 80, ownership: "Independent", format: "Sit-down", hours: "Mon–Tue 3pm–12am, Wed–Sun 11am–12am", phone: "(813) 653-0002", address: "4351 Lynx Paw Trail, Valrico", cost: 18, opened: "2010s", busy: 75, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "10–20 min", topDish: "Wings, burgers, or pizza", notes: "Neighborhood bar & grill with Buffalo NY influence. Lots of TVs, outdoor patio.", website: "https://lovethelanding.com", lat: 27.920000, lng: -82.250000 },
+      { id: 29, name: "Ford's Garage Brandon", cat: ["Burgers", "American", "Sports Bar"], rating: 4.1, sincerity: 76, ownership: "Corporate", format: "Sit-down", hours: "Sun–Thu 11–10, Fri–Sat 11–11", phone: "(813) 661-3673", address: "11105 Causeway Blvd, Brandon", cost: 18, opened: "2010s", busy: 80, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "15–30 min", topDish: "Signature burgers", notes: "Car-themed burger joint. Big burgers, shakes, lots of TVs. Loud when busy.", website: "https://fordsgarageusa.com/locations/brandon/", lat: 27.922575, lng: -82.326351 },
 
       // Mediterranean / Breakfast
-      { id: 30, name: "Petra Mediterranean", cat: ["Mediterranean", "American"], rating: 4.5, sincerity: 86, ownership: "Independent", format: "Sit-down", hours: "See listing", phone: "See listing", address: "Causeway Blvd area", cost: 20, opened: "2010s", busy: 58, delivery: ["DoorDash", "Uber Eats"], alcohol: "Beer & wine", sportsTV: false, wait: "10–18 min", specials: "Lunch platters Mon–Fri", topDish: "Mixed Grill platter", notes: "Mixed grill, falafel, and fresh salads. Healthy options with bold flavors.", lat: 27.9500, lng: -82.2900 },
-      { id: 31, name: "Jerusalem Grill", cat: ["Mediterranean", "Middle Eastern"], rating: 4.9, sincerity: 90, ownership: "Independent", format: "Counter service", hours: "Mon–Wed 11–8, Thu–Sat 11–9, Sun 11–7", phone: "(813) 324-8312", address: "1050 E Bloomingdale Ave, Valrico", cost: 15, opened: "2010s", busy: 55, delivery: ["DoorDash"], alcohol: "None", sportsTV: false, wait: "8–15 min", specials: "Lunch platters", topDish: "Shawarma or mixed grill", notes: "High sincerity Middle Eastern. Fresh, generous portions, friendly staff.", lat: 27.894500, lng: -82.255500 },
-      { id: 32, name: "The Breakfast Company", cat: ["Breakfast", "American"], rating: 4.5, sincerity: 88, ownership: "Independent", format: "Sit-down", hours: "Daily 7–2", phone: "See listing", address: "Brandon / Valrico", cost: 14, opened: "2010s", busy: 85, delivery: [], alcohol: "None", sportsTV: false, wait: "15–35 min (weekends longer)", specials: "Daily breakfast specials", topDish: "Pancakes or omelet plates", notes: "Local favorite for pancakes, omelets, and biscuits. Arrive early on weekends.", lat: 27.9390, lng: -82.2750 },
-      { id: 33, name: "Maple Street Biscuit Company", cat: ["Breakfast", "American"], rating: 4.4, sincerity: 85, ownership: "Corporate", format: "Counter service", hours: "Mon–Fri 7–2, Sat–Sun 7–3", phone: "(813) 409-3583", address: "127 W Bloomingdale Ave, Brandon", cost: 13, opened: "2010s", busy: 75, delivery: [], alcohol: "None", sportsTV: false, wait: "10–20 min", specials: "Biscuit sandwiches & gravy", topDish: "Signature biscuit sandwiches", notes: "Fast-casual biscuits with creative toppings. Popular morning stop.", website: "https://www.maplestreetbiscuits.com/", lat: 27.893541, lng: -82.289869 },
+      { id: 30, name: "Petra Mediterranean", cat: ["Mediterranean", "American"], rating: 4.5, sincerity: 86, ownership: "Independent", format: "Sit-down", hours: "See listing", phone: "See listing", address: "Causeway Blvd area", cost: 20, opened: "2010s", busy: 58, delivery: ["DoorDash", "Uber Eats"], alcohol: "Beer & wine", sportsTV: false, wait: "10–18 min", topDish: "Mixed Grill platter", notes: "Mixed grill, falafel, and fresh salads. Healthy options with bold flavors.", lat: 27.9500, lng: -82.2900 },
+      { id: 31, name: "Jerusalem Grill", cat: ["Mediterranean", "Middle Eastern"], rating: 4.9, sincerity: 90, ownership: "Independent", format: "Counter service", hours: "Mon–Wed 11–8, Thu–Sat 11–9, Sun 11–7", phone: "(813) 324-8312", address: "1050 E Bloomingdale Ave, Valrico", cost: 15, opened: "2010s", busy: 55, delivery: ["DoorDash"], alcohol: "None", sportsTV: false, wait: "8–15 min", topDish: "Shawarma or mixed grill", notes: "High sincerity Middle Eastern. Fresh, generous portions, friendly staff.", lat: 27.894500, lng: -82.255500 },
+      { id: 32, name: "The Breakfast Company", cat: ["Breakfast", "American"], rating: 4.5, sincerity: 88, ownership: "Independent", format: "Sit-down", hours: "Daily 7–2", phone: "See listing", address: "Brandon / Valrico", cost: 14, opened: "2010s", busy: 85, delivery: [], alcohol: "None", sportsTV: false, wait: "15–35 min (weekends longer)", topDish: "Pancakes or omelet plates", notes: "Local favorite for pancakes, omelets, and biscuits. Arrive early on weekends.", lat: 27.9390, lng: -82.2750 },
+      { id: 33, name: "Maple Street Biscuit Company", cat: ["Breakfast", "American"], rating: 4.4, sincerity: 85, ownership: "Corporate", format: "Counter service", hours: "Mon–Fri 7–2, Sat–Sun 7–3", phone: "(813) 409-3583", address: "127 W Bloomingdale Ave, Brandon", cost: 13, opened: "2010s", busy: 75, delivery: [], alcohol: "None", sportsTV: false, wait: "10–20 min", topDish: "Signature biscuit sandwiches", notes: "Fast-casual biscuits with creative toppings. Popular morning stop.", website: "https://www.maplestreetbiscuits.com/", lat: 27.893541, lng: -82.289869 },
 
       // More coverage
-      { id: 34, name: "Miller's Ale House - Brandon", cat: ["American", "Sports Bar", "Burgers"], rating: 4.0, sincerity: 77, ownership: "Corporate", format: "Sit-down", hours: "Sun–Thu 11–1am, Fri–Sat 11–2am", phone: "(813) 643-0511", address: "1817 W Brandon Blvd, Brandon", cost: 18, opened: "2000s", busy: 70, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "12–25 min", specials: "Happy hour; wing specials", topDish: "Wings or burgers", notes: "Sports-bar chain with big TV walls. Reliable for groups watching games.", website: "https://millersalehouse.com/locations/brandon/", lat: 27.937661, lng: -82.312667 },
-      { id: 35, name: "Himes Breakfast House", cat: ["Breakfast", "American"], rating: 4.6, sincerity: 89, ownership: "Independent", format: "Sit-down", hours: "Tue–Sun 7–2 (closed Mon)", phone: "(813) 692-6637", address: "312 E Brandon Blvd, Brandon", cost: 15, opened: "2021", busy: 80, delivery: ["DoorDash", "Uber Eats"], alcohol: "None", sportsTV: false, wait: "15–30 min (weekends longer)", specials: "Chef-inspired southern breakfast & brunch", topDish: "Jesse Bowl or Cali Benny", notes: "Newer local favorite for southern-style breakfast and brunch. Friendly service and solid portions.", website: "https://www.himesbreakfasthouse.com/himes-location-brandon-fl", lat: 27.937787, lng: -82.283251 },
+      { id: 34, name: "Miller's Ale House - Brandon", cat: ["American", "Sports Bar", "Burgers"], rating: 4.0, sincerity: 77, ownership: "Corporate", format: "Sit-down", hours: "Sun–Thu 11–1am, Fri–Sat 11–2am", phone: "(813) 643-0511", address: "1817 W Brandon Blvd, Brandon", cost: 18, opened: "2000s", busy: 70, delivery: ["DoorDash", "Uber Eats"], alcohol: "Full bar", sportsTV: true, wait: "12–25 min", topDish: "Wings or burgers", notes: "Sports-bar chain with big TV walls. Reliable for groups watching games.", website: "https://millersalehouse.com/locations/brandon/", lat: 27.937661, lng: -82.312667 },
+      { id: 35, name: "Himes Breakfast House", cat: ["Breakfast", "American"], rating: 4.6, sincerity: 89, ownership: "Independent", format: "Sit-down", hours: "Tue–Sun 7–2 (closed Mon)", phone: "(813) 692-6637", address: "312 E Brandon Blvd, Brandon", cost: 15, opened: "2021", busy: 80, delivery: ["DoorDash", "Uber Eats"], alcohol: "None", sportsTV: false, wait: "15–30 min (weekends longer)", topDish: "Jesse Bowl or Cali Benny", notes: "Newer local favorite for southern-style breakfast and brunch. Friendly service and solid portions.", website: "https://www.himesbreakfasthouse.com/himes-location-brandon-fl", lat: 27.937787, lng: -82.283251 },
 
       // Chicken / Fast Food
-      { id: 36, name: "Chick-fil-A E. Brandon/Valrico", cat: ["Chicken", "Fast Food", "American"], rating: 4.6, sincerity: 88, ownership: "Corporate", format: "Counter service", hours: "Mon–Sat 6am–10pm (closed Sun)", phone: "(813) 661-2300", address: "1504 E Brandon Blvd, Brandon", cost: 12, opened: "2010s", busy: 85, delivery: ["DoorDash", "Uber Eats"], alcohol: "None", sportsTV: false, wait: "5–15 min (drive-thru longer at peaks)", specials: "Chick-fil-A One rewards; free kids meal promos some nights", topDish: "Chicken Sandwich or Nuggets", notes: "Consistently high sincerity for service and consistency. Closed Sundays. Very popular local favorite.", website: "https://www.chick-fil-a.com/locations/fl/e-brandon-valrico", lat: 27.938394, lng: -82.262917 },
-      { id: 37, name: "Zaxby's", cat: ["Chicken", "Fast Food"], rating: 4.0, sincerity: 79, ownership: "Corporate", format: "Counter service", hours: "Daily 10–9:30 or 10", phone: "(813) 657-6363", address: "2028 E Brandon Blvd, Valrico", cost: 13, opened: "2010s", busy: 70, delivery: ["DoorDash", "Uber Eats"], alcohol: "None", sportsTV: false, wait: "8–18 min", specials: "Sauce variety; family meals", topDish: "Chicken Fingerz or Zalad", notes: "Hand-breaded chicken fingers and wings with lots of sauce options. Solid fast-casual chicken.", website: "https://www.zaxbys.com", lat: 27.9378, lng: -82.2300 },
-      { id: 38, name: "Popeyes Louisiana Kitchen", cat: ["Chicken", "Fast Food", "Cajun"], rating: 4.1, sincerity: 80, ownership: "Corporate", format: "Counter service", hours: "Daily ~10am–10/11pm", phone: "(813) 733-0867", address: "515 Brandon Town Center Dr, Brandon", cost: 12, opened: "2010s", busy: 75, delivery: ["DoorDash", "Uber Eats", "Grubhub"], alcohol: "None", sportsTV: false, wait: "8–20 min", specials: "Chicken sandwich & family meals", topDish: "Classic or Spicy Chicken Sandwich / Bone-in chicken", notes: "Famous for spicy Cajun-style fried chicken and the chicken sandwich. Busy at lunch.", website: "https://www.popeyes.com", lat: 27.9385, lng: -82.3250 },
-      { id: 39, name: "Kiwa Asian Kitchen", cat: ["Asian", "Sushi", "Korean"], rating: 4.7, sincerity: 86, ownership: "Independent", format: "Sit-down", hours: "See listing", phone: "(813) 657-6278", address: "2020 W Brandon Blvd #160, Brandon", cost: 22, opened: "2020s", busy: 60, delivery: ["Uber Eats"], alcohol: "Beer & wine", sportsTV: false, wait: "See listing", specials: "See listing", topDish: "Sushi rolls or Korean plates", notes: "Google 4.7★ from 104 reviews (verified Nov 10, 2026). Korean, sushi, and ramen in Brandon Lakes Plaza. Sincerity is provisional pending the app’s own review analysis.", website: "", lat: 27.938472, lng: -82.317756 },
-      { id: 40, name: "Arby's Valrico", cat: ["Fast Food", "American", "Takeout"], rating: 4.3, sincerity: 78, ownership: "Corporate", format: "Counter service", hours: "See listing", phone: "(813) 654-0195", address: "3370 E State Road 60, Valrico, FL 33594", cost: 10, opened: "See listing", busy: 55, delivery: ["Uber Eats"], alcohol: "None", sportsTV: false, wait: "See listing", specials: "See listing", topDish: "Roast beef sandwich", notes: "Google 4.3★ from about 1,604 reviews (verified Nov 10, 2026). Map point from the U.S. Census address geocoder (3370 State Hwy 60, Valrico, FL 33594). Directions use the restaurant name and street address.", website: "https://www.arbys.com", lat: 27.937917, lng: -82.226562 }
+      { id: 36, name: "Chick-fil-A E. Brandon/Valrico", cat: ["Chicken", "Fast Food", "American"], rating: 4.6, sincerity: 88, ownership: "Corporate", format: "Counter service", hours: "Mon–Sat 6am–10pm (closed Sun)", phone: "(813) 661-2300", address: "1504 E Brandon Blvd, Brandon", cost: 12, opened: "2010s", busy: 85, delivery: ["DoorDash", "Uber Eats"], alcohol: "None", sportsTV: false, wait: "5–15 min (drive-thru longer at peaks)", topDish: "Chicken Sandwich or Nuggets", notes: "Consistently high sincerity for service and consistency. Closed Sundays. Very popular local favorite.", website: "https://www.chick-fil-a.com/locations/fl/e-brandon-valrico", lat: 27.938394, lng: -82.262917 },
+      { id: 37, name: "Zaxby's", cat: ["Chicken", "Fast Food"], rating: 4.0, sincerity: 79, ownership: "Corporate", format: "Counter service", hours: "Daily 10–9:30 or 10", phone: "(813) 657-6363", address: "2028 E Brandon Blvd, Valrico", cost: 13, opened: "2010s", busy: 70, delivery: ["DoorDash", "Uber Eats"], alcohol: "None", sportsTV: false, wait: "8–18 min", topDish: "Chicken Fingerz or Zalad", notes: "Hand-breaded chicken fingers and wings with lots of sauce options. Solid fast-casual chicken.", website: "https://www.zaxbys.com", lat: 27.9378, lng: -82.2300 },
+      { id: 38, name: "Popeyes Louisiana Kitchen", cat: ["Chicken", "Fast Food", "Cajun"], rating: 4.1, sincerity: 80, ownership: "Corporate", format: "Counter service", hours: "Daily ~10am–10/11pm", phone: "(813) 733-0867", address: "515 Brandon Town Center Dr, Brandon", cost: 12, opened: "2010s", busy: 75, delivery: ["DoorDash", "Uber Eats", "Grubhub"], alcohol: "None", sportsTV: false, wait: "8–20 min", topDish: "Classic or Spicy Chicken Sandwich / Bone-in chicken", notes: "Famous for spicy Cajun-style fried chicken and the chicken sandwich. Busy at lunch.", website: "https://www.popeyes.com", lat: 27.9385, lng: -82.3250 },
+      { id: 39, name: "Kiwa Asian Kitchen", cat: ["Asian", "Sushi", "Korean"], rating: 4.7, sincerity: 86, ownership: "Independent", format: "Sit-down", hours: "See listing", phone: "(813) 657-6278", address: "2020 W Brandon Blvd #160, Brandon", cost: 22, opened: "2020s", busy: 60, delivery: ["Uber Eats"], alcohol: "Beer & wine", sportsTV: false, wait: "See listing", topDish: "Sushi rolls or Korean plates", notes: "Google 4.7★ from 104 reviews (verified Nov 10, 2026). Korean, sushi, and ramen in Brandon Lakes Plaza. Sincerity is provisional pending the app’s own review analysis.", website: "", lat: 27.938472, lng: -82.317756 },
+      { id: 40, name: "Arby's Valrico", cat: ["Fast Food", "American", "Takeout"], rating: 4.3, sincerity: 78, ownership: "Corporate", format: "Counter service", hours: "See listing", phone: "(813) 654-0195", address: "3370 E State Road 60, Valrico, FL 33594", cost: 10, opened: "See listing", busy: 55, delivery: ["Uber Eats"], alcohol: "None", sportsTV: false, wait: "See listing", topDish: "Roast beef sandwich", notes: "Google 4.3★ from about 1,604 reviews (verified Nov 10, 2026). Map point from the U.S. Census address geocoder (3370 State Hwy 60, Valrico, FL 33594). Directions use the restaurant name and street address.", website: "https://www.arbys.com", lat: 27.937917, lng: -82.226562 }
     ];
-
-    // ——— Gas stations (Brandon / Valrico area – prices approximate, verify live) ———
-    const gasStations = [
-      { id: "g1", name: "Costco Gas", address: "10921 Causeway Blvd, Brandon", lat: 27.9220, lng: -82.3250, regular: 3.65, mid: 3.95, premium: 4.43, diesel: null, note: "Membership required" },
-      { id: "g2", name: "Murphy USA", address: "1110 E Brandon Blvd, Brandon", lat: 27.9375, lng: -82.2700, regular: 3.64, mid: 4.05, premium: 4.35, diesel: 5.10, note: "Often competitive" },
-      { id: "g3", name: "RaceTrac", address: "699 W Lumsden Rd, Brandon", lat: 27.9100, lng: -82.3000, regular: 3.75, mid: 4.15, premium: 4.45, diesel: 5.36, note: "24 hours" },
-      { id: "g4", name: "Shell", address: "965 E Brandon Blvd, Brandon", lat: 27.9376, lng: -82.2750, regular: 3.70, mid: 4.10, premium: 4.40, diesel: null, note: "" },
-      { id: "g5", name: "Wawa", address: "1710 W Brandon Blvd, Brandon", lat: 27.9377, lng: -82.3100, regular: 3.78, mid: 4.20, premium: 4.50, diesel: null, note: "Food + gas" },
-      { id: "g6", name: "7-Eleven", address: "700 W Brandon Blvd, Brandon", lat: 27.9378, lng: -82.2950, regular: 3.77, mid: 4.22, premium: 4.52, diesel: null, note: "" },
-      { id: "g7", name: "Thorntons", address: "425 E Brandon Blvd, Brandon", lat: 27.9377, lng: -82.2820, regular: 3.72, mid: 4.12, premium: 4.42, diesel: null, note: "" },
-      { id: "g8", name: "Mobil", address: "936 E Bloomingdale Ave, Brandon", lat: 27.8930, lng: -82.2900, regular: 3.80, mid: 4.25, premium: 4.55, diesel: null, note: "" },
-      { id: "g9", name: "Shell (Valrico)", address: "2104 E Brandon Blvd / FL-60, Valrico", lat: 27.9378, lng: -82.2350, regular: 3.70, mid: 4.15, premium: 4.45, diesel: 5.20, note: "" },
-      { id: "g10", name: "RaceTrac Causeway", address: "10324 Causeway Blvd, Brandon", lat: 27.9250, lng: -82.3300, regular: 3.76, mid: 4.18, premium: 4.48, diesel: null, note: "" }
-    ];
-
-    let selectedFuel = "regular";
 
     // Well-known places with Census-geocoded street addresses (no invented star ratings).
     // Merged into live results so they appear even if OSM is missing them.
@@ -798,37 +838,15 @@ Each card has a <strong>Show on map</strong> button.<br><br>
 
     // ——— Kids eat free / kids discount deals (re-verified Nov 11, 2026; Red Robin promo ended Nov 4; Chili’s and Moe’s kids deals ended; participation varies) ———
     // days: 0=Sun … 6=Sat, or "daily". Matched by restaurant name (curated + live).
-    const FF = "https://fabulessly-frugal.com/kids-eat-free-deals/"; // guide updated Oct 21, 2026
-    const KIDS_DEALS = [
-      { re: /outback/i, days: [1], text: "Mon: 1 free kids meal per full-price adult entrée (say “FREE JOEY MEAL”; online code JOEYFREE)", src: "https://www.outback.com/offers/Kids-Eat-Free" },
-      { re: /miller'?s ale house/i, days: [2], text: "Tue: kids 12 & under eat free, up to 2 kids meals per check with $10 adult food purchase, dine-in", src: "https://millersalehouse.com/specials/" },
-      { re: /duke'?s brewhouse/i, days: [1], text: "Mon: kids eat free (Brandon location calendar)", src: "https://client.clipp.com/businesses/181030/duke-s-brewhouse-brandon" },
-      { re: /denny'?s/i, days: "daily", text: "Daily 4–10 PM: up to 2 free kids meals per $6+ adult entrée, dine-in (participating locations)", src: FF },
-      { re: /\bihop\b/i, days: "daily", text: "Daily 4–10 PM: kids 12 & under free kids entrée with adult entrée (participating locations)", src: FF },
-      { re: /bob evans/i, days: [2], text: "Tue (after 4 PM, app orders): free kids meal per adult entrée, max 3", src: FF },
-      { re: /texas roadhouse/i, days: [1], text: "Mon 4 PM–close: kids 12 & under eat free with adult entrée (some locations also Tue) — call to confirm", src: FF },
-      { re: /smashburger/i, days: [3], text: "Wed: free kids meal (12 & under) with adult meal, in-restaurant only, through Dec 31, 2026 (participating locations)", src: "https://smashburger.com/kids-eat-free-details" },
-      { re: /mod pizza/i, days: [0], text: "Sun through Dec 27: free kids meal per MOD-size pizza or salad (code KEF2026; participating locations)", src: "https://modpizza.com/kids-eat-free-deal/" },
-      { re: /dickey'?s/i, days: [0], text: "Sun: free kids meal with $15+ adult purchase (online code KIDS85; participating locations)", src: FF },
-      { re: /pizza ranch/i, days: [2], text: "Tue night: free kids buffet per regular adult buffet", src: FF },
-      { re: /tgi friday/i, days: [2], text: "Tue: free kids meal (12 & under) with adult entrée (some locations use another night)", src: FF },
-      { re: /main event/i, days: [2], text: "Tue: kids 12 & under eat free with $11.99+ menu item (not Orlando)", src: FF },
-      { re: /famous dave'?s/i, days: [2], text: "Tue: free Lil’ Wilbur meal with adult entrée, dine-in", src: FF },
-      { re: /shari'?s/i, days: [2], text: "Tue: kids under 10 free kids meal with adult entrée", src: FF },
-      { re: /cody'?s original roadhouse/i, days: [2], text: "Tue: 1 child (10 & under) eats free per adult entrée", src: FF },
-      { re: /fogo de ch/i, days: "daily", text: "Daily: kids 6 & under eat free, 7–12 half price", src: FF },
-      { re: /tucanos/i, days: "daily", text: "Daily: kids 6 & under eat free with paying adult", src: FF },
-      { re: /tony roma/i, days: "daily", text: "Daily: kids 12 & under eat free per adult entrée (max 2/family)", src: FF },
-      { re: /golden corral/i, days: "daily", text: "Daily: kids 3 & under eat free at buffet (up to 2 per adult)", src: FF },
-      { re: /cicis/i, days: "daily", text: "Daily: kids 3 & under eat free at buffet", src: FF },
-      { re: /zaxby'?s/i, days: "varies", text: "Some locations run a Mon or Tue kids night — not confirmed for this location, call ahead", src: "https://www.marietta.com/kids-eat-free" }
-    ];
+    // Kids deals are MEMBERS-ONLY data: they live only on the Worker (separate foodie-worker repo, never in this public repo) and are loaded by members.js
+    // into KIDS_DEALS only for verified members. Free visitors never receive them.
     const DAY_ABBR = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
     function kidsDealFor(name) { return KIDS_DEALS.find(d => d.re.test(name || "")) || null; }
     function kidsToday(deal, day = new Date().getDay()) {
       return !!deal && (deal.days === "daily" || (Array.isArray(deal.days) && deal.days.includes(day)));
     }
     function kidsLine(name) {
+      if (!MEMBER.active) return lockedRow();
       const d = kidsDealFor(name);
       if (!d || d.days === "varies") return "";
       const today = kidsToday(d) ? ` <span class="badge kids-today">TODAY</span>` : "";
@@ -837,6 +855,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     function passesKidsFilter(name) {
       const f = kidsMode;
       if (f === "off") return true;
+      if (!MEMBER.active) return false;
       const d = kidsDealFor(name);
       if (f === "any") return !!d && d.days !== "varies";
       return kidsToday(d);
@@ -873,6 +892,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       return (v / (v + TALK_PRIOR_N)) * r + (TALK_PRIOR_N / (v + TALK_PRIOR_N)) * TALK_PRIOR_MEAN;
     }
     function toggleKidsSpecials() {
+      if (!MEMBER.active) { openJoin("kids"); return; }
       kidsMode = kidsMode === "off" ? "any" : "off";
       const b = document.getElementById("kidsBtn");
       b.classList.toggle("active", kidsMode !== "off");
@@ -1406,7 +1426,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const kf = kidsMode;
       if (kf !== "off") {
         // Only chains with a known kids deal: ask the server for those names directly
-        const names = "outback|miller.?s ale house|duke.?s brewhouse|denny|ihop|bob evans|texas roadhouse|smashburger|mod pizza|dickey|pizza ranch|tgi friday|main event|famous dave|shari.?s|cody.?s original|fogo de ch|tucanos|tony roma|golden corral|cicis|chili.?s|moe.?s southwest|zaxby";
+        const names = memberKidsNames();
         body = `nwr["amenity"~"^(restaurant|fast_food|cafe|bar|pub)$"]["name"~"${names}",i]${around};`;
       }
       else if (!rule) body = `nwr${A}${around};`;
@@ -1665,7 +1685,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const dLng = delta / Math.max(0.2, Math.cos(lat * Math.PI / 180));
       const viewbox = `${lng - dLng},${lat + delta},${lng + dLng},${lat - delta}`;
       const qs = kidsMode !== "off"
-        ? ["Denny's", "IHOP", "Texas Roadhouse", "Outback Steakhouse", "Golden Corral", "Bob Evans", "TGI Fridays", "Smashburger", "MOD Pizza", "Dickey's Barbecue", "Miller's Ale House", "Cicis"]
+        ? memberKidsQueries()
         : (cat && cat !== "all") ? [cat + " restaurant", cat] : ["restaurant", "fast food", "cafe"];
       let data = [];
       let anyOk = false;
@@ -2041,7 +2061,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
             <div class="info-row">⏱ Avg wait: ${escHtml(r.wait || "Varies")}</div>
             ${busyEstimate(r)}
             ${r.topDish ? `<div class="info-row">🔥 Customer favorite: <strong>${escHtml(r.topDish)}</strong></div>` : ""}
-            <div class="info-row">🎉 Specials: ${escHtml(r.specials || "None listed")}</div>
+            ${MEMBER.active ? `<div class="info-row">🎉 Specials: ${escHtml(memberSpecialFor(r) || "None listed")}</div>` : ""}
             <div class="info-row">📞 ${r.phone && r.phone !== "See listing" ? `<a href="tel:${String(r.phone).replace(/[^0-9+]/g,"")}">${escHtml(r.phone)}</a>` : escHtml(r.phone || "See listing")}</div>
             <div class="info-row">📍 <a class="dir-link" href="${escHtml(directionsUrl(r.name, enrichUsAddress(r.address), r.lat, r.lng))}" target="_blank" rel="noopener">${escHtml(r.address)}</a></div>
             ${r.website ? `<div class="info-row">🌐 <a href="${escHtml(r.website)}" target="_blank" rel="noopener">Restaurant website</a></div>` : ""}
@@ -2214,9 +2234,10 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       document.getElementById("mapWrap").classList.remove("visible");
       if (name === "specials") renderSpecials();
       if (name === "new") renderWhatsNew();
-      if (name === "gas") {
-        // keep previous gas results or empty
-      }
+      if (name === "plans") renderPlans();
+      if (name === "account") renderAccount();
+      if (name === "catering") renderCateringEarly();
+      if (name === "boost") loadBoost();
     }
 
     // ——— ZIP code search (any US ZIP: zippopotam.us, Nominatim fallback) ———
@@ -2229,7 +2250,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         if (r.ok) {
           const d = await r.json();
           const pl = d.places && d.places[0];
-          if (pl) return { lat: parseFloat(pl.latitude), lng: parseFloat(pl.longitude), label: `${pl["place name"]}, ${pl["state abbreviation"]}` };
+          if (pl) return { lat: parseFloat(pl.latitude), lng: parseFloat(pl.longitude), label: `${pl["place name"]}, ${pl["state abbreviation"]}`, state: pl["state abbreviation"] };
         }
       } catch (e) { console.warn("zippopotam failed", e.message || e); }
       const url = "https://nominatim.openstreetmap.org/search?postalcode=" + encodeURIComponent(zip) + "&country=US&format=json&limit=1";
@@ -2264,6 +2285,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           userPos = { lat: g.lat, lng: g.lng };
           appliedZip = zip;
           locLabel = g.label || ("ZIP " + zip);
+          locState = g.state || "";
           setLocUI("ZIP " + zip, g.label);
           showView("foodie");
           scourAndRank();
@@ -2278,58 +2300,6 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       }
     }
     document.getElementById("zipInput").addEventListener("keydown", e => { if (e.key === "Enter") searchByZip(); });
-
-    // ——— Gas ranking ———
-    document.getElementById("fuelChips")?.addEventListener("click", (e) => {
-      if (!e.target.classList.contains("fuel-chip")) return;
-      document.querySelectorAll(".fuel-chip").forEach(c => c.classList.remove("active"));
-      e.target.classList.add("active");
-      selectedFuel = e.target.dataset.fuel;
-    });
-
-    function rankGas() {
-      if (!userPos || milesBetween(userPos.lat, userPos.lng, FALLBACK.lat, FALLBACK.lng) > 25) {
-        document.getElementById("gasResults").innerHTML = '<div class="empty">Gas prices are only available for the Brandon / Valrico, FL area right now.<br>Your location is outside that area (or not set). For live prices try GasBuddy.com.</div>';
-        return;
-      }
-      const origin = userPos || FALLBACK;
-      const key = selectedFuel; // regular | mid | premium | diesel
-      let list = gasStations
-        .map(s => {
-          const price = s[key];
-          const dist = milesBetween(origin.lat, origin.lng, s.lat, s.lng);
-          return { ...s, price, dist };
-        })
-        .filter(s => s.price != null);
-
-      // Sort by price then distance
-      list.sort((a, b) => (a.price - b.price) || (a.dist - b.dist));
-      const top = list.slice(0, 6);
-
-      const container = document.getElementById("gasResults");
-      if (!top.length) {
-        container.innerHTML = '<div class="empty">No stations with that fuel type in the local list.</div>';
-        return;
-      }
-
-      container.innerHTML = top.map((s, i) => `
-        <div class="result-card">
-          <div class="card-top">
-            <div class="rank">${i + 1}</div>
-            <div class="name-block">
-              <div class="name">${s.name}</div>
-              <div class="meta">${s.address}</div>
-            </div>
-          </div>
-          <div class="rating-line">
-            <span class="stars">$${s.price.toFixed(2)}</span> / gal · ${selectedFuel}
-            &nbsp;·&nbsp; ${s.dist.toFixed(1)} mi
-          </div>
-          ${s.note ? `<div class="notes">${s.note}</div>` : ""}
-          <button class="map-btn" onclick="showOnMap(${s.lat}, ${s.lng}, '${s.name.replace(/'/g, "\\'")}')">📍 Show on map</button>
-        </div>
-      `).join("");
-    }
 
     // ——— Today's Specials ———
     const dayNames = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
@@ -2379,61 +2349,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       }).join("");
     }
 
-    function renderSpecials() {
-      const dayIdx = new Date().getDay();
-      const dayName = dayNames[dayIdx];
-      document.getElementById("specialsDayNote").innerHTML = `<span class="day-badge">${dayName}</span> Specials from nearby spots`;
-
-      // Simple keyword / existing specials matching
-      const dayKeywords = {
-        0: ["sunday", "brunch", "sun"],
-        1: ["monday", "mon"],
-        2: ["tuesday", "taco", "tue"],
-        3: ["wednesday", "wing", "wed"],
-        4: ["thursday", "thu"],
-        5: ["friday", "fri", "happy hour"],
-        6: ["saturday", "sat", "brunch"]
-      };
-      const keys = dayKeywords[dayIdx] || [];
-      if (!userPos || milesBetween(userPos.lat, userPos.lng, FALLBACK.lat, FALLBACK.lng) > 25) {
-        document.getElementById("specialsResults").innerHTML = '<div class="empty">Today’s Specials are only available for the Brandon / Valrico, FL area right now.<br>Tip: on the main page, tap the orange 👶 Kids button next to Scour (it turns green when on) to see nearby places with kids specials.</div>';
-        return;
-      }
-
-      const origin = userPos || FALLBACK;
-      let hits = restaurants
-        .map(r => {
-          const dist = milesBetween(origin.lat, origin.lng, r.lat, r.lng);
-          const text = ((r.specials || "") + " " + (r.notes || "")).toLowerCase();
-          const match = keys.some(k => text.includes(k)) || (r.specials && r.specials.length > 5);
-          return { ...r, dist, match };
-        })
-        .filter(r => r.match && r.dist <= 15)
-        .sort((a, b) => a.dist - b.dist)
-        .slice(0, 8);
-
-      const container = document.getElementById("specialsResults");
-      if (!hits.length) {
-        container.innerHTML = `<div class="empty">No day-specific specials found in the local list for ${dayName}.<br>Many places still list general specials on their cards after you Scour.</div>`;
-        return;
-      }
-
-      container.innerHTML = hits.map((r, i) => `
-        <div class="result-card">
-          <div class="card-top">
-            <div class="rank">${i + 1}</div>
-            <div class="name-block">
-              <div class="name">${r.name}</div>
-              <div class="meta">${r.cat.join(" · ")} · ${r.dist.toFixed(1)} mi</div>
-            </div>
-          </div>
-          <div class="info-row">🎉 <strong>${r.specials || "See restaurant"}</strong></div>
-          <div class="notes">${r.notes || ""}</div>
-          <button class="map-btn" onclick="showOnMap(${r.lat}, ${r.lng}, '${String(r.name).replace(/'/g, "\\'")}')">📍 Show on map</button>
-        </div>
-      `).join("");
-    }
-
+    function renderSpecials() { renderMemberSpecials(); } // members-only; see members.js
 
     // ——— Start ———
     if ("serviceWorker" in navigator) {

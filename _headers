@@ -1,0 +1,13 @@
+# Cloudflare Pages response headers (applies on foodieapp.app; GitHub Pages ignores this file).
+# CSP notes: the app still uses inline <script>/<style> and onclick handlers, so 'unsafe-inline' is needed for
+# script/style until those are moved to files. Everything else is locked down to the hosts the app really uses.
+# The API is same-origin (Worker route foodieapp.app/api/*). If the Worker is on another origin, add it to connect-src.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://unpkg.com https://overpass-api.de https://lz4.overpass-api.de https://overpass.openstreetmap.fr https://overpass.private.coffee https://overpass.kumi.systems https://maps.mail.ru https://nominatim.openstreetmap.org https://api.zippopotam.us https://places.googleapis.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()
+/sw.js
+  Cache-Control: no-cache
