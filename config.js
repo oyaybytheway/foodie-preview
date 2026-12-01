@@ -2,7 +2,7 @@
 // Leave empty to use the free OpenStreetMap sources only.
 // The key must be restricted in Google Cloud to: Places API (New) + HTTP referrers
 // https://oyaybytheway.github.io/* and https://foodieapp.app/* (and www). Daily quota cap: 32 per method.
-const GOOGLE_PLACES_KEY = "";
+const GOOGLE_PLACES_KEY = "AIzaSyDjU7npo4GMywz_oW5N9d2V9gT3yTiDw4o";
 
 // Memberships (no secrets here; Stripe and session secrets live only in the Worker).
 // FOODIE_API_BASE: where the Foodie membership Worker answers.
