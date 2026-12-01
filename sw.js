@@ -1,4 +1,4 @@
-const CACHE_VERSION = "foodie-v20261130c";
+const CACHE_VERSION = "foodie-v20261201m";
 const CACHE_NAME = CACHE_VERSION;
 const PRECACHE = [
   "./",
@@ -9,6 +9,10 @@ const PRECACHE = [
   "./config.js",
   "./closed-places.js",
   "./whats-new.js",
+  "./members.js",
+  "./boost.js",
+  "./members.css",
+  "./icons/apple-touch-icon.png",
   "./images/catering-chef.jpg"
 ];
 const STATIC_HOSTS = ["unpkg.com"];
@@ -49,6 +53,8 @@ self.addEventListener("fetch", (event) => {
 
   // Never cache live lookup APIs
   if (/overpass|nominatim|zippopotam/i.test(url.hostname + url.pathname)) return;
+  // Never cache member/API traffic
+  if (url.pathname.startsWith("/api/") || url.hostname.endsWith("workers.dev")) return;
 
   if (isHtmlRequest(request)) {
     // Network-first for HTML so a new deploy is seen promptly
