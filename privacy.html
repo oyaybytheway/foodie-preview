@@ -18,13 +18,13 @@
     <p>Foodie is a restaurant-finder app operated by Charles (“we,” “us”). This draft explains what information we collect, why, and how long we keep it. We try to keep data to a minimum.</p>
     <h2>What we collect</h2>
     <ul>
-      <li><strong>Account and membership.</strong> If you join, we store your email address, your membership status (monthly, yearly auto-renew, or 12-month pass), related dates (renewal or pass end date), and identifiers from our payment processor so we can recognize you and provide member features.</li>
+      <li><strong>Account and membership.</strong> If you join, we store your email address, your membership status (monthly auto-renew, yearly auto-renew, a 1-month pass, or a 12-month pass), related dates (renewal or pass end date), and identifiers from our payment processor so we can recognize you and provide member features.</li>
       <li><strong>Sign-in.</strong> We email a one-time sign-in link to the address you used to join. We do not use passwords.</li>
       <li><strong>Payment information.</strong> Payments are handled by Stripe. Foodie never sees or stores your full card number. Stripe may store payment details on its systems under its own privacy policy.</li>
       <li><strong>Location and search.</strong> If you share your location or enter a ZIP code, the app uses it on your device to find nearby places. Restaurant search in the browser may send a map area or ZIP to third-party map services (not to Foodie first): OpenStreetMap Overpass mirrors (currently overpass.private.coffee, overpass-api.de, overpass.kumi.systems, and overpass.openstreetmap.fr), Nominatim (nominatim.openstreetmap.org), and Zippopotam.us for ZIP lookup. On the preview, a referrer-restricted Google Places call may also run from your browser. Member features (Gas Finder, Need a Boost?) send your area to the Foodie Worker, which looks up places on OpenStreetMap Overpass. We do not build a history of everywhere you’ve searched.</li>
       <li><strong>Local device storage.</strong> The app may save small notes on your device (for example, a short-lived cache of map pins, a flag if the daily Google lookup limit was hit, or that you dismissed the “add to Home Screen” bar). These stay on your device and are not used for advertising.</li>
       <li><strong>Technical logs.</strong> Our hosting provider (Cloudflare) may log standard request information such as IP address, time, and the page or API you requested, for security and reliability. We also apply short-term rate limits so the service isn’t abused.</li>
-      <li><strong>Analytics.</strong> We do not run Meta ads or a Meta Pixel on this preview. The live site may load Cloudflare Web Analytics (a script from static.cloudflareinsights.com) unless it is turned off. If we add other analytics or ads, this policy will be updated first.</li>
+      <li><strong>Analytics.</strong> On the live site (foodieapp.app), Cloudflare injects a Web Analytics beacon — a script from static.cloudflareinsights.com, which also sends a request to /cdn-cgi/rum — to measure visits (pages viewed and rough location). It is not used for advertising. This preview may not include that beacon. We do not run Meta ads or a Meta Pixel on Foodie. If we add other analytics or ads, this policy will be updated first.</li>
     </ul>
     <h2>Cookies and session</h2>
     <p>When you sign in, we set a secure, HttpOnly session cookie (<code>__Host-foodie_session</code>) so we know it’s you. It is not used for advertising. Signing out clears it. The cookie is required for member features to work.</p>
@@ -33,6 +33,7 @@
     <h2>Who we share it with</h2>
     <ul>
       <li><strong>Stripe</strong> — to process membership payments and let you manage or cancel a subscription, or view receipts.</li>
+      <li><strong>Cloudflare</strong> — hosts the site and, on foodieapp.app, injects the Web Analytics beacon described above. Cloudflare may also see standard request logs as our hosting provider.</li>
       <li><strong>Email delivery</strong> (Resend) — only to send a sign-in link to your address, when you ask for one.</li>
       <li><strong>Map and place data providers</strong> (for example OpenStreetMap and, when enabled, Google Places) — we send a location or search so we can show nearby restaurants, stations, or shops. We do not send your email to those providers.</li>
       <li>We may also share information if the law requires it, or to protect the app and our users.</li>
