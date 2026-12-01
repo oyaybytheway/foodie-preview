@@ -8,6 +8,6 @@ const GOOGLE_PLACES_KEY = "AIzaSyDjU7npo4GMywz_oW5N9d2V9gT3yTiDw4o";
 // FOODIE_API_BASE: where the Foodie membership Worker answers.
 //   null = no Worker yet (members features show join teasers)   "" = same site (Worker route foodieapp.app/api/*)
 //   "https://foodie-api.<acct>.workers.dev" = a separate origin (then also set COOKIE_SAMESITE="None" on the Worker)
-const FOODIE_API_BASE = null;
+const FOODIE_API_BASE = "https://foodie-api-test.oyaymusic.workers.dev"; // PREVIEW ONLY: TEST-mode Worker
 // Flip to true only after Oyay says go (Stripe test mode first, live later).
-const CHECKOUT_ENABLED = false;
+const CHECKOUT_ENABLED = true; // PREVIEW ONLY
