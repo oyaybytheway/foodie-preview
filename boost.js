@@ -27,7 +27,7 @@ function placeCardHTML(p, i, extra = "") {
     <div class="info-row">📍 <a class="dir-link" href="${escHtml(dir)}" target="_blank" rel="noopener">${escHtml(addr || "Open in maps")}</a></div>
     ${p.phone ? `<div class="info-row">📞 <a href="tel:${escHtml(String(p.phone).replace(/[^0-9+]/g, ""))}">${escHtml(p.phone)}</a></div>` : ""}
     ${p.website ? `<div class="info-row">🌐 <a href="${escHtml(p.website)}" target="_blank" rel="noopener">Website</a></div>` : ""}
-    <button class="map-btn" onclick="showOnMap(${p.lat}, ${p.lng}, '${jsStr(p.name)}', '${jsStr(addr)}')">📍 Show on map</button>
+    ${mapBtn(p.lat, p.lng, p.name, addr)}
   </div>`;
 }
 

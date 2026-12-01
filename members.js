@@ -82,7 +82,7 @@ function planCardsHTML() {
         <div class="plan-name">Monthly</div>
         <div class="plan-price">$4<span>/month</span></div>
         <div class="plan-sub">Cheaper than a cup of Starbucks!</div>
-        <ul><li>Full access to every members feature</li><li>Early access to Catering</li><li>Billed every month. Cancel anytime.</li></ul>
+        <ul><li>Full access to every members feature</li><li>Early access to Catering</li><li>Renews automatically every month until you cancel. Cancel anytime in My Account → Manage membership.</li></ul>
         <button class="plan-btn" type="button" onclick="startCheckout('monthly')">Join monthly</button>
       </div>
     </div>
@@ -123,7 +123,7 @@ function renderPlans() {
   box.innerHTML = `<div class="plans-hero"><h2>Foodie Members</h2><p>Join for only $4 a month! Cheaper than a cup of Starbucks!</p></div>` +
     `<div class="perk-list">${perks.map(p => `<div class="perk"><span>${p[0]}</span><div><strong>${p[1]}</strong><div class="muted">${p[2]}</div></div></div>`).join("")}</div>` +
     planCardsHTML() + free +
-    `<p class="fineprint">Kids-eat-free nights and daily specials can add up, so many members could earn their membership back quickly. Savings vary by place and day. Secure checkout by Stripe; Foodie never sees your card.</p>` +
+    `<p class="fineprint">Kids-eat-free nights and daily specials can add up. Savings vary by place and day. Monthly and yearly plans renew automatically until you cancel. Cancel anytime in My Account → Manage membership; you keep access until the period you already paid for ends. A 12-month pass does not auto-renew. Secure checkout by Stripe; Foodie never sees your card.</p>` +
     `<p class="legal-links">By joining you agree to our <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund Policy</a> (drafts pending owner approval).</p>`;
 }
 
@@ -160,7 +160,8 @@ function renderAccount() {
     return;
   }
   box.innerHTML = `<div class="account-card"><div class="plans-hero"><h2>Member sign-in</h2><p>Already a member? Enter the email you joined with and we’ll email you a one-time sign-in link.</p></div>
-    <input class="zip-input acct-input" id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" />
+    <label class="fineprint" for="loginEmail">Email</label>
+    <input class="zip-input acct-input" id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" aria-label="Email" />
     <button class="plan-btn" type="button" onclick="requestLogin()">Email me a sign-in link</button>
     <div class="join-msg" id="loginMsg" role="status"></div>
     <p class="fineprint">Just joined? You’re signed in automatically on the device you paid from.</p>
@@ -175,7 +176,6 @@ async function requestLogin() {
   else if (r.status === 429) msg.textContent = "Too many tries. Please wait a few minutes.";
   else if (r.status === 503) msg.textContent = "Email sign-in isn’t available yet. If you just paid, use the same device you paid from.";
   else msg.textContent = "Couldn’t send the link right now. Please try again.";
-  if (r.data && r.data.devLink) msg.innerHTML += ` <br><a href="${escHtml(r.data.devLink)}">Test environment: tap to sign in</a>`;
 }
 async function openPortal() {
   const r = await api("/api/portal", { method: "POST", body: {} });
@@ -224,7 +224,7 @@ function renderMemberSpecials() {
   const reg = regular.length ? `<div class="specials-note">Regular specials at nearby spots (Brandon / Valrico list)</div>` + regular.map((x, i) => `
     <div class="result-card"><div class="card-top"><div class="rank">${i + 1}</div><div class="name-block"><div class="name">${escHtml(x.r.name)}</div><div class="meta">${escHtml(x.r.cat.join(" · "))} · ${x.dist.toFixed(1)} mi</div></div></div>
     <div class="info-row">🎉 <strong>${escHtml(x.text)}</strong></div>
-    <button class="map-btn" onclick="showOnMap(${x.r.lat}, ${x.r.lng}, '${jsStr(x.r.name)}', '${jsStr(enrichUsAddress(x.r.address || ""))}')">📍 Show on map</button></div>`).join("") : "";
+    ${mapBtn(x.r.lat, x.r.lng, x.r.name, enrichUsAddress(x.r.address || ""))}</div>`).join("") : "";
   if (!cards.length && !reg) {
     box.innerHTML = head + `<div class="empty">No specials on file near ${escHtml(locLabel || "this location")} yet.<br>We only show specials we have actually verified, and we’re adding more areas. Never made up.</div>`;
     return;
