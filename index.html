@@ -1185,6 +1185,11 @@ Each card has a <strong>Show on map</strong> button.<br><br>
           labelForCoords(here.lat, here.lng).then(lbl => {
             if (lbl && userPos && userPos.lat === here.lat && userPos.lng === here.lng) { locLabel = lbl; setLocUI("Location found", lbl + " · " + coordTxt); }
           });
+          // Same as submitting a ZIP: once we have a position, load the list (no extra Scour tap).
+          if (fromButton) {
+            showView("foodie");
+            scourAndRank();
+          }
         } else {
           let msg = "permission or signal issue";
           if (posOrErr && posOrErr.code) {
