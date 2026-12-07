@@ -262,9 +262,9 @@ function renderMemberSpecials() {
 }
 
 // ——— state load ———
-async function refreshMember() {
+async function refreshMember(opts = {}) {
   if (!API_ON) { MEMBER.loaded = true; applyMemberUI(); return; }
-  const me = await api("/api/me");
+  const me = await api(opts.fresh ? "/api/me?fresh=1" : "/api/me");
   if (me.ok && me.data) Object.assign(MEMBER, { signedIn: !!me.data.signedIn, active: !!me.data.active, email: me.data.email || null, plan: me.data.plan || null, renews: me.data.renews || null, expiresAt: me.data.expiresAt || null, cancelAtPeriodEnd: !!me.data.cancelAtPeriodEnd });
   if (MEMBER.active) {
     const d = await api("/api/member-data");
@@ -298,7 +298,7 @@ async function handleReturnParams() {
     const r = await api("/api/login/verify", { method: "POST", body: { token } });
     if (r.ok) { sessionStorage.setItem("foodie:welcome", "1"); location.reload(); return true; }
     toast("That sign-in link expired or was already used. Request a new one from My Account.", 7000);
-  } else if (q.get("account")) { clean(); showView("account"); }
+  } else if (q.get("account")) { clean(); showView("account"); return "fresh"; }
   return false;
 }
 
@@ -386,7 +386,7 @@ document.addEventListener("DOMContentLoaded", function startMembers() {
   const results = document.getElementById("results");
   if (results) new MutationObserver(() => maybeShowInstallBar()).observe(results, { childList: true });
   handleReturnParams().then((reloading) => {
-    if (reloading) return;
-    refreshMember().then(() => { if (sessionStorage.getItem("foodie:welcome")) { sessionStorage.removeItem("foodie:welcome"); if (MEMBER.active) { toast("Welcome, member! 🎉 Everything is unlocked.", 3000); } } });
+    if (reloading === true) return;
+    refreshMember({ fresh: reloading === "fresh" }).then(() => { if (sessionStorage.getItem("foodie:welcome")) { sessionStorage.removeItem("foodie:welcome"); if (MEMBER.active) { toast("Welcome, member! 🎉 Everything is unlocked.", 3000); } } });
   });
 });
