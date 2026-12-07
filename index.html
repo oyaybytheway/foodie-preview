@@ -627,7 +627,7 @@
 
   <div id="view-foodie" class="view-section active">
   <div class="zip-row" id="zipRow">
-    <input class="zip-input" id="zipInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Enter ZIP code (e.g. 33511)" aria-label="US ZIP code" />
+    <input class="zip-input" id="zipInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Enter a US ZIP code" aria-label="US ZIP code" />
     <button class="zip-btn" onclick="searchByZip()">Go</button>
   </div>
 
@@ -680,7 +680,7 @@
   <div class="results" id="results">
     <div class="empty">Pick a category (or All), set your radius, then hit <strong>Scour Reviews & Rank</strong>.<br>
 Or enter any US ZIP code above and press Go.<br>
-Works anywhere in the USA: live restaurant data around your device or any ZIP (plus rich curated rankings in Brandon/Valrico, FL).<br>
+Works anywhere in the USA: live restaurant data around your device or any ZIP.<br>
 Each card has a <strong>Show on map</strong> button.<br><br>
 <span style="font-size:0.85rem;opacity:0.8;">Tip: Tap “Use my location” or enter a ZIP first.</span></div>
   </div>
@@ -742,9 +742,9 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       <p>Signals we look at: length & substance, personal experience markers, superlative density, generic phrases, rating–tone match, and reviewer history.</p>
       <p>Places with higher average sincerity scores get boosted in the ranking. This helps surface spots locals actually love instead of review-farmed places.</p>
       <p>Ranking always uses your current location (or the ZIP you entered) + the radius you select (2 / 5 / 10 / 20 miles). Only places inside that radius are ranked. Curated favorites appear right away, then the list refreshes with live map listings for the area.</p>
-      <p><strong>Talk of the Town</strong> is a separate top-10 list ranked by verified public star ratings and review counts (Bayesian-weighted, so a 5-star place with only a few reviews does not automatically beat a well-reviewed 4.7). In Brandon / Valrico these scores were last checked November 10, 2026. We never invent ratings — outside that area the tab says coming soon until a live review API is connected.</p>
+      <p><strong>Talk of the Town</strong> is a separate top-10 list ranked by verified public star ratings and review counts (Bayesian-weighted, so a 5-star place with only a few reviews does not automatically beat a well-reviewed 4.7). These scores were last checked November 10, 2026. We never invent ratings: where we haven’t verified public review scores yet, the tab says coming soon.</p>
       <p>Want the location? Tap the blue <strong>Show on map</strong> button on any result card. The map appears with that spot + your location. Map is hidden by default so the rankings stay front and center.</p>
-      <p style="margin-top:12px;font-size:0.8rem;color:#888;">Nationwide live data from OpenStreetMap around your location or ZIP; extra-detailed curated list for Brandon / Valrico, FL. Only currently operating restaurants. Data refreshed August 10, 2026. Map powered by OpenStreetMap + Leaflet.</p>
+      <p style="margin-top:12px;font-size:0.8rem;color:#888;">Nationwide live data from OpenStreetMap around your location or ZIP. Only currently operating restaurants. Data refreshed August 10, 2026. Map powered by OpenStreetMap + Leaflet.</p>
     </div>
   </div>
 
@@ -813,8 +813,8 @@ Each card has a <strong>Show on map</strong> button.<br><br>
   <script src="./boost.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script>
-    // ——— Brandon / Valrico center (Gas/Specials local pages only; never a search default) ———
-    const FALLBACK = { lat: 27.9378, lng: -82.2859, label: "Brandon / Valrico area (approx)" };
+    // ——— Center of the area with verified review scores and regular specials (never a search default) ———
+    const FALLBACK = { lat: 27.9378, lng: -82.2859 };
 
     let userPos = null;
     let selectedCat = "all";
@@ -928,7 +928,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       { name: "The Ravenous Pig", cat: ["American", "Gastropub"], lat: 28.5960, lng: -81.3560, address: "1234 N Orange Ave, Winter Park", cuisine: "American", source: "static" },
       { name: "Hawkers Asian Street Food", cat: ["Asian", "Street Food"], lat: 28.5540, lng: -81.3650, address: "5103 E Colonial Dr, Orlando", cuisine: "Asian", source: "static" },
       { name: "Domu", cat: ["Asian", "Ramen"], lat: 28.5640, lng: -81.3250, address: "390 N Orange Ave suite 110, Orlando", cuisine: "Ramen", source: "static" },
-      // A couple Tampa ones just in case
+      // A couple more big-city ones just in case
       { name: "Bern's Steak House", cat: ["Steakhouse"], lat: 27.9320, lng: -82.4820, address: "1208 S Howard Ave, Tampa", cuisine: "Steak", source: "static" },
       { name: "Ulele", cat: ["American", "Seafood"], lat: 27.9600, lng: -82.4640, address: "1810 N Highland Ave, Tampa", cuisine: "American", source: "static" }
     ];
@@ -1001,7 +1001,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       { name: "Allegria Italiana", rating: 4.5, count: 1144, source: "Google" },
       { name: "Arby's Valrico", rating: 4.3, count: 1604, source: "Google" }
     ];
-    function isBrandonValricoArea() {
+    function hasVerifiedTalkRatings() {
       if (!userPos) return false;
       return milesBetween(userPos.lat, userPos.lng, FALLBACK.lat, FALLBACK.lng) <= 25;
     }
@@ -1039,9 +1039,9 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         container.innerHTML = `<div class="empty">We need your location first.<br>Tap <strong>Use my location</strong> (and Allow), or enter any US ZIP code above and press Go.</div>`;
         return;
       }
-      if (!isBrandonValricoArea()) {
+      if (!hasVerifiedTalkRatings()) {
         wrap.classList.remove("visible");
-        container.innerHTML = `<div class="empty">Talk of the Town is ready for Brandon / Valrico, where we verified public review scores.<br><br>Top-rated rankings for this area are coming soon — we don’t invent ratings for cities we haven’t checked yet.<br><br>Until a live review API is connected, pick <strong>All</strong> (or a cuisine) and tap <strong>Scour Reviews & Rank</strong> to see nearby places from the live map.</div>`;
+        container.innerHTML = `<div class="empty">Talk of the Town isn’t ready for this area yet.<br><br>We only rank places with verified public review scores, and we never invent ratings.<br><br>Until a live review API is connected, pick <strong>All</strong> (or a cuisine) and tap <strong>Scour Reviews & Rank</strong> to see nearby places from the live map.</div>`;
         return;
       }
       selectedRange = parseFloat(document.getElementById("rangeSelect").value) || 10;
@@ -1116,7 +1116,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     }
 
     function applyFallback(reason) {
-      // No more silent lock to Brandon: ask for a ZIP instead (works anywhere in the USA)
+      // Never silently pick a location: ask for a ZIP instead (works anywhere in the USA)
       if (!userPos) {
         setLocUI("Location not available", reason + " · Enter any US ZIP code below, or tap the button to retry", true);
       } else {
@@ -1160,8 +1160,9 @@ Each card has a <strong>Show on map</strong> button.<br><br>
 
       const geoOptions = {
         enableHighAccuracy: fromButton, // higher accuracy when user explicitly taps the button
-        timeout: fromButton ? 12000 : 8000,
-        maximumAge: fromButton ? 30000 : 120000
+        // Auto GPS on page load: 15 s (was 8 s, too short for an iPhone fix) and reuse a fix up to 5 min old.
+        timeout: fromButton ? 12000 : 15000,
+        maximumAge: fromButton ? 30000 : 300000
       };
 
       let settled = false;
@@ -1203,7 +1204,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
 
       outerTimer = setTimeout(() => {
         finish(false, { code: 3, message: "outer timeout" });
-      }, fromButton ? 15000 : 11000);
+      }, fromButton ? 15000 : 18000);
 
       try {
         navigator.geolocation.getCurrentPosition(
@@ -1386,7 +1387,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       try {
         selectedRange = parseFloat(document.getElementById("rangeSelect").value) || 10;
         // ROOT-CAUSE FIX (Nov 30): a ZIP typed in the box used to be ignored unless the
-        // user pressed Go/Enter, so Scour ranked the device GPS (Brandon) instead.
+        // user pressed Go/Enter, so Scour ranked the device GPS instead.
         const typedZip = (document.getElementById("zipInput").value || "").trim();
         if (typedZip && typedZip !== appliedZip) {
           clearTimeout(hardTimeout);
@@ -1871,7 +1872,6 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const a = (address || "").trim();
       if (!a || a === "See map") return a;
       if (/,?\s*(FL|Florida|AL|AK|AZ|AR|CA|CO|CT|DC|DE|GA|HI|IA|ID|IL|IN|KS|KY|LA|MA|MD|ME|MI|MN|MO|MS|MT|NC|ND|NE|NH|NJ|NM|NV|NY|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VA|VT|WA|WI|WV)\b/i.test(a)) return a;
-      if (/Brandon|Valrico|Seffner/i.test(a)) return a + ", FL";
       return a;
     }
     function hasStreetAddress(address) {
@@ -1880,7 +1880,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
     }
     function isVagueAddress(address) {
       const a = (address || "").trim();
-      return !a || a === "See map" || /corridor|\barea\b|brandon\s*\/\s*valrico/i.test(a) || !/\d/.test(a);
+      return !a || a === "See map" || /corridor|\barea\b/i.test(a) || !/\d/.test(a);
     }
     function directionsQuery(name, address) {
       const n = (name || "").trim();
@@ -2415,7 +2415,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       }
       setLocUI("Looking up ZIP…", zip + " · please wait");
       // Supersede any GPS answer still in flight, and never keep ranking the old
-      // (e.g. Brandon) location while the ZIP is unresolved.
+      // location while the ZIP is unresolved.
       clearTimers();
       const mySeq = ++locSeq;
       userPos = null; appliedZip = null; locLabel = "";

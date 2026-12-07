@@ -250,7 +250,7 @@ function renderMemberSpecials() {
   const regular = local ? restaurants.map((r) => ({ r, dist: milesBetween(origin.lat, origin.lng, r.lat, r.lng), text: memberSpecialFor(r) }))
     .filter((x) => x.text && x.dist <= 15).sort((a, b) => a.dist - b.dist).slice(0, 10) : [];
   const head = `<div class="specials-note">${daily.fresh ? "Today’s verified specials" : "No new daily specials posted yet today"}${daily.date && !daily.fresh ? " (last update " + escHtml(daily.date) + ")" : ""}</div>`;
-  const reg = regular.length ? `<div class="specials-note">Regular specials at nearby spots (Brandon / Valrico list)</div>` + regular.map((x, i) => `
+  const reg = regular.length ? `<div class="specials-note">Regular specials at nearby spots</div>` + regular.map((x, i) => `
     <div class="result-card"><div class="card-top"><div class="rank">${i + 1}</div><div class="name-block"><div class="name">${escHtml(x.r.name)}</div><div class="meta">${escHtml(x.r.cat.join(" · "))} · ${x.dist.toFixed(1)} mi</div></div></div>
     <div class="info-row">🎉 <strong>${escHtml(x.text)}</strong></div>
     ${mapBtn(x.r.lat, x.r.lng, x.r.name, enrichUsAddress(x.r.address || ""))}</div>`).join("") : "";
