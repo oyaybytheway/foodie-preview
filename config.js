@@ -8,6 +8,10 @@ const GOOGLE_PLACES_KEY = "";
 // FOODIE_API_BASE: where the Foodie membership Worker answers.
 //   null = no Worker yet (members features show join teasers)   "" = same site (Worker route foodieapp.app/api/*)
 // Production Worker (foodie-api) is on api.foodieapp.app: same site as foodieapp.app, so the Lax session cookie works.
-const FOODIE_API_BASE = "https://api.foodieapp.app";
-// Live membership checkout (Stripe live mode is configured on the Worker).
+// GitHub Pages preview and local dev talk to the TEST Worker so checkout stays in Stripe test mode.
+const FOODIE_API_BASE = (typeof location !== "undefined" && (
+  location.hostname === "localhost" ||
+  location.hostname === "127.0.0.1" ||
+  /(?:^|\.)github\.io$/i.test(location.hostname)
+)) ? "https://foodie-api-test.oyaymusic.workers.dev" : "https://api.foodieapp.app";
 const CHECKOUT_ENABLED = true;

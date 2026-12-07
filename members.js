@@ -47,6 +47,11 @@ async function api(path, opts = {}) {
 function lockedRow() {
   return `<div class="info-row locked-row" onclick="openJoin('kids')">🔒 <strong>Kids deals &amp; daily specials</strong> <span class="muted">· members only · tap to join</span></div>`;
 }
+// One compact upsell at the top of a results list for free visitors (B4). Never shown to members.
+function membersUpsellBanner() {
+  if (MEMBER.active) return "";
+  return `<div class="members-upsell locked-row" role="note" onclick="openJoin('kids')">🔒 <strong>Kids deals &amp; daily specials</strong> <span class="muted">· members only · tap to join</span></div>`;
+}
 function openFeature(name) {
   if (name === "kids") {
     if (!MEMBER.active) return openJoin("kids");

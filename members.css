@@ -3,6 +3,7 @@
 body.is-member .menu-item.locked .lock { display: none; }
 .member-pill { display: inline-block; background: #2d6a4f; color: #fff; font-size: .68rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
 .locked-row { background: #fff7ed; border-radius: 8px; padding: 6px 8px; cursor: pointer; color: #9a3412; }
+.members-upsell { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; font-size: .9rem; }
 .join-modal, .ios-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
 .join-modal.open, .ios-overlay.open { display: flex; }
 .join-card { position: relative; background: #fff; border-radius: 20px; padding: 22px 18px 18px; width: 100%; max-width: 380px; max-height: 92vh; overflow-y: auto; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.35); }

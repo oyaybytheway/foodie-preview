@@ -963,7 +963,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       return !!deal && (deal.days === "daily" || (Array.isArray(deal.days) && deal.days.includes(day)));
     }
     function kidsLine(place) {
-      if (!MEMBER.active) return lockedRow();
+      if (!MEMBER.active) return "";
       const d = kidsDealFor(place);
       if (!d || d.days === "varies") return "";
       const today = kidsToday(d) ? ` <span class="badge kids-today">TODAY</span>` : "";
@@ -1071,7 +1071,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         return;
       }
       const topNote = `<div class="top-note">Talk of the Town · top ${top.length} nearby by verified public ratings (Bayesian-weighted) · last checked Nov 10, 2026</div>`;
-      container.innerHTML = topNote + top.map((r, i) => {
+      container.innerHTML = topNote + membersUpsellBanner() + top.map((r, i) => {
         const addr = enrichUsAddress(r.address || "");
         const dir = directionsUrl(r.name, addr, r.lat, r.lng);
         return `
@@ -2210,7 +2210,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
       const liveN = shown.filter(r => !isCuratedCard(r)).length;
       const curN = shown.length - liveN;
       const topNote = `<div class="top-note">Showing ${shown.length} of ${total} places within ${selectedRange} mi${locLabel ? " of " + escHtml(locLabel) : ""} · ${curN} with local details, ${liveN} from the live map</div>`;
-      container.innerHTML = topNote + shown.map((r, i) => isCuratedCard(r) ? curatedCardHTML(r, i) : osmCardHTML(r, i)).join("");
+      container.innerHTML = topNote + membersUpsellBanner() + shown.map((r, i) => isCuratedCard(r) ? curatedCardHTML(r, i) : osmCardHTML(r, i)).join("");
       refreshMap(shown);
     }
     function renderOsmResults(list, total) {
@@ -2462,7 +2462,7 @@ Each card has a <strong>Show on map</strong> button.<br><br>
         return;
       }
       const fmt = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-      box.innerHTML = list.map((r, i) => {
+      box.innerHTML = membersUpsellBanner() + list.map((r, i) => {
         const addr = enrichUsAddress(r.address || "");
         const dir = directionsUrl(r.name, addr, r.lat, r.lng);
         return `
