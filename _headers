@@ -1,9 +1,23 @@
-# Cloudflare Pages response headers (applies on foodieapp.app; GitHub Pages ignores this file).
-# CSP notes: the app still uses inline <script>/<style> and onclick handlers, so 'unsafe-inline' is needed for
-# script/style until those are moved to files. Everything else is locked down to the hosts the app really uses.
-# The API is same-origin (Worker route foodieapp.app/api/*). If the Worker is on another origin, add it to connect-src.
+# Cloudflare Pages response headers (applies on foodieapp.app once this is deployed).
+# GitHub Pages ignores this file.
+#
+# CSP notes:
+# - The app still uses inline <script>/<style> and onclick handlers, so 'unsafe-inline' is
+#   required for script/style until those move into files. This CSP does not stop XSS from
+#   inline handlers (see F1); it does stop unexpected third-party script, framing, and
+#   unexpected network destinations.
+# - Built from what https://foodieapp.app actually loads (Dec 1, 2026), plus membership
+#   hosts so this file will not break the Worker or Stripe checkout when those land on main.
+# - Live loads: unpkg Leaflet (JS/CSS/marker images) and OpenStreetMap tiles; Overpass,
+#   Nominatim, and zippopotam.us for place/ZIP lookup. No Google Fonts (system UI fonts).
+# - Google Places (places.googleapis.com) is optional; main's config.js key is empty today
+#   but is allowed so turning the key on does not break the page.
+# - Membership API: the production Worker foodie-api at api.foodieapp.app (or same-origin /api/*). Stripe Checkout / Customer Portal are allowed
+#   for form-action and connect-src.
+# - Cloudflare Web Analytics (static.cloudflareinsights.com) is allowed so a Pages beacon
+#   is not blocked if it is (or later becomes) injected.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://unpkg.com https://overpass-api.de https://lz4.overpass-api.de https://overpass.openstreetmap.fr https://overpass.private.coffee https://overpass.kumi.systems https://nominatim.openstreetmap.org https://api.zippopotam.us https://places.googleapis.com https://foodie-api-test.oyaymusic.workers.dev https://checkout.stripe.com https://billing.stripe.com; font-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://unpkg.com https://overpass-api.de https://lz4.overpass-api.de https://overpass.openstreetmap.fr https://overpass.private.coffee https://overpass.kumi.systems https://maps.mail.ru https://nominatim.openstreetmap.org https://api.zippopotam.us https://places.googleapis.com https://api.foodieapp.app https://checkout.stripe.com https://billing.stripe.com https://static.cloudflareinsights.com; font-src 'self' data:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com; frame-ancestors 'none'; upgrade-insecure-requests
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
