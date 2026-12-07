@@ -31,6 +31,27 @@ function placeCardHTML(p, i, extra = "") {
   </div>`;
 }
 
+// Lowest regular-unleaded price first when any station has one; stations with no regular price go last.
+// If nobody has a regular price, the incoming order is kept (OpenStreetMap lists are nearest first).
+function regularFuelPrice(s) {
+  const rec = (s.prices || []).find((f) => /REGULAR/i.test(String(f.type || "")));
+  if (!rec || !rec.price) return null;
+  const n = Number(rec.price.units || 0) + Number(rec.price.nanos || 0) / 1e9;
+  return Number.isFinite(n) ? n : null;
+}
+function sortStationsCheapestFirst(stations) {
+  const list = (stations || []).slice();
+  if (!list.some((s) => regularFuelPrice(s) != null)) return list;
+  return list.sort((a, b) => {
+    const pa = regularFuelPrice(a);
+    const pb = regularFuelPrice(b);
+    if (pa == null && pb == null) return (a.dist || 0) - (b.dist || 0);
+    if (pa == null) return 1;
+    if (pb == null) return -1;
+    return pa - pb || (a.dist || 0) - (b.dist || 0);
+  });
+}
+
 // ——— Gas Finder ———
 async function loadGas() {
   const box = document.getElementById("gasResults");
@@ -48,9 +69,10 @@ async function loadGas() {
   document.getElementById("gasAverage").innerHTML = avg
     ? `<div class="gas-avg"><div class="gas-avg-val">$${Number(avg.value).toFixed(2)}<span>/gal</span></div><div><strong>${escHtml(avg.label)}</strong><div class="muted">Week of ${escHtml(avg.week)} · ${escHtml(avg.source)}. An average, not the price at any one station.</div></div></div>`
     : `<div class="gas-note">Regional average price isn’t connected yet. Foodie never guesses prices.</div>`;
-  if (!d.stations.length) { box.innerHTML = `<div class="empty">No gas stations found within 5 miles in the map data.</div>`; return; }
+  const stations = sortStationsCheapestFirst(d.stations);
+  if (!stations.length) { box.innerHTML = `<div class="empty">No gas stations found within 5 miles in the map data.</div>`; return; }
   const note = d.pricesAvailable ? "" : `<div class="gas-note">Stations from OpenStreetMap, nearest first. <strong>Station prices aren’t available yet</strong>: there is no free, legitimate source, and we won’t make prices up.</div>`;
-  box.innerHTML = note + d.stations.map((s, i) => placeCardHTML(s, i, (s.prices || []).length
+  box.innerHTML = note + stations.map((s, i) => placeCardHTML(s, i, (s.prices || []).length
     ? s.prices.map(f => `<div class="info-row">⛽ ${escHtml(String(f.type).replace(/_/g, " ").toLowerCase())}: <strong>$${(Number(f.price.units || 0) + Number(f.price.nanos || 0) / 1e9).toFixed(2)}</strong> <span class="muted">· last known, Google</span></div>`).join("")
     : `<div class="info-row muted">⛽ Price: not available</div>`)).join("");
 }
