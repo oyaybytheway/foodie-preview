@@ -95,6 +95,10 @@ async function startCheckout(plan) {
 }
 
 // ——— plans + account views ———
+const SUPPORT_EMAIL = "support@foodieapp.app";
+function supportLineHTML() {
+  return `<p class="fineprint support-line">Questions or need help? <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`;
+}
 function planCardsHTML() {
   const noPass = hasActiveSub();
   return `
@@ -143,13 +147,13 @@ function renderPlans() {
   if (MEMBER.active) {
     box.innerHTML = `<div class="plans-hero"><h2>You’re a Foodie member 🎉</h2><p>Thanks for supporting Foodie. All members features are unlocked.</p></div>` +
       `<div class="perk-list">${perks.map(p => `<div class="perk"><span>${p[0]}</span><div><strong>${p[1]}</strong><div class="muted">${p[2]}</div></div></div>`).join("")}</div>` +
-      `<div class="plan-actions"><button class="plan-btn" type="button" onclick="showView('account')">My account</button></div>`;
+      `<div class="plan-actions"><button class="plan-btn" type="button" onclick="showView('account')">My account</button></div>` + supportLineHTML();
     return;
   }
   box.innerHTML = `<div class="plans-hero"><h2>Foodie Members</h2><p>Join for only $4 a month! Cheaper than a cup of Starbucks!</p></div>` +
     `<div class="perk-list">${perks.map(p => `<div class="perk"><span>${p[0]}</span><div><strong>${p[1]}</strong><div class="muted">${p[2]}</div></div></div>`).join("")}</div>` +
     planCardsHTML() + free +
-    `<p class="fineprint">Kids-eat-free nights and daily specials can add up. Savings vary by place and day. Monthly and yearly plans renew automatically until you cancel. Cancel anytime in My Account → Manage membership; you keep access until the period you already paid for ends. A 1-month or 12-month pass does not auto-renew. Secure checkout by Stripe; Foodie never sees your card.</p>` +
+    `<p class="fineprint">Kids-eat-free nights and daily specials can add up. Savings vary by place and day. Monthly and yearly plans renew automatically until you cancel. Cancel anytime in My Account → Manage membership; you keep access until the period you already paid for ends. A 1-month or 12-month pass does not auto-renew. Secure checkout by Stripe; Foodie never sees your card.</p>` + supportLineHTML() +
     `<p class="legal-links">By joining you agree to our <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund Policy</a>.</p>`;
 }
 
@@ -178,12 +182,12 @@ function renderAccount() {
       <div class="info-row muted">${escHtml(MEMBER.email || "")}</div>
       ${portalBtn}
       <button class="plan-btn ghost" type="button" onclick="signOut()">Sign out</button>
-      <p class="fineprint">${portalNote}</p></div>`;
+      <p class="fineprint">${portalNote}</p>${supportLineHTML()}</div>`;
     return;
   }
   if (MEMBER.signedIn) {
     box.innerHTML = `<div class="account-card"><div class="info-row">Signed in as ${escHtml(MEMBER.email || "")}. No active membership on this email.</div>${planCardsHTML()}
-      <button class="plan-btn ghost" type="button" onclick="signOut()">Sign out</button></div>`;
+      <button class="plan-btn ghost" type="button" onclick="signOut()">Sign out</button>${supportLineHTML()}</div>`;
     return;
   }
   box.innerHTML = `<div class="account-card"><div class="plans-hero"><h2>Member sign-in</h2><p>Already a member? Enter the email you joined with and we’ll email you a one-time sign-in link.</p></div>
@@ -192,7 +196,7 @@ function renderAccount() {
     <button class="plan-btn" type="button" onclick="requestLogin()">Email me a sign-in link</button>
     <div class="join-msg" id="loginMsg" role="status"></div>
     <p class="fineprint">Just joined? You’re signed in automatically on the device you paid from.</p>
-    <p class="fineprint">Not a member yet? <a href="#" onclick="showView('plans'); return false;">See membership plans</a></p></div>`;
+    <p class="fineprint">Not a member yet? <a href="#" onclick="showView('plans'); return false;">See membership plans</a></p>${supportLineHTML()}</div>`;
 }
 async function requestLogin() {
   const email = (document.getElementById("loginEmail").value || "").trim();
