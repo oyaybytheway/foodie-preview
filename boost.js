@@ -167,10 +167,12 @@ async function loadBoost() {
   if (r.status === 403 || r.status === 401) return openJoin("boost");
   if (!r.ok || !r.data) { box.innerHTML = `<div class="empty">Couldn’t load spots right now. Please try again in a minute.</div>`; return; }
   const d = r.data;
-  const how = `<div class="gas-note">Ranked by public star ratings and review counts (same scale as Talk of the Town). Spots with suspiciously perfect scores from very few reviews are not ranked. ${d.ratingsSource ? "" : "Ratings aren’t connected yet, so these are listed nearest first."}</div>`;
+  const how = `<div class="gas-note">Ranked by public star ratings and review counts (same scale as Talk of the Town). Spots with suspiciously perfect scores from very few reviews are not ranked. ${d.ratingsSource ? (d.ratingsPaused ? "Showing recent saved ratings; fresh ones are paused for today." : "") : (d.ratingsPaused ? "Fresh star ratings are paused for today to keep costs down, so these are listed nearest first. They’ll be back tomorrow." : "Ratings aren’t connected yet, so these are listed nearest first.")}</div>`;
+  // Google Places terms: its ratings may not sit on a non-Google (OSM) map, so hide the in-app map button when ratings come from Google.
+  const showMap = !(d && d.mapAllowed === false);
   const energyNote = boostCat === "energy" ? `<div class="gas-note">Heads up: some supplements are restricted in some states and cities, and many shops are 21+. Check your local rules.</div>` : "";
-  const ranked = (d.ranked || []).map((p, i) => placeCardHTML(p, i, `<div class="rating-line"><span class="stars">${Number(p.rating).toFixed(1)} ★</span> &nbsp;·&nbsp; ${Number(p.ratingCount).toLocaleString()} ${escHtml(d.ratingsSource || "")} reviews</div>`)).join("");
-  const unranked = (d.unranked || []).map((p, i) => placeCardHTML(p, (d.ranked || []).length + i, `<div class="info-row muted">⭐ ${escHtml(p.why || "no ratings yet")}</div>`)).join("");
+  const ranked = (d.ranked || []).map((p, i) => placeCardHTML(p, i, `<div class="rating-line"><span class="stars">${Number(p.rating).toFixed(1)} ★</span> &nbsp;·&nbsp; ${Number(p.ratingCount).toLocaleString()} ${escHtml(d.ratingsSource || "")} reviews</div>`, { showMap })).join("");
+  const unranked = (d.unranked || []).map((p, i) => placeCardHTML(p, (d.ranked || []).length + i, `<div class="info-row muted">⭐ ${escHtml(p.why || "no ratings yet")}</div>`, { showMap })).join("");
   if (!ranked && !unranked) { box.innerHTML = how + energyNote + `<div class="empty">No ${escHtml(d.label.toLowerCase())} spots found within 5 miles in the map data.</div>`; return; }
   box.innerHTML = how + energyNote + ranked + (ranked && unranked ? `<div class="specials-note">Not ranked yet</div>` : "") + unranked;
 }
